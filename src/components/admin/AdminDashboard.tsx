@@ -1038,7 +1038,7 @@ export function AdminDashboard({
           </div>
           <div>
             <p className="text-xs font-bold text-[#191919] sm:text-sm">
-              Canlı Görsel Sayfa Düzenleyici (WordPress Modu)
+              Canlı Görsel Sayfa Düzenleyici (Kolay Tasarım Modu)
             </p>
             <p className="text-[11px] text-[#666560]">
               Sitedeki herhangi bir sayfayı canlı görünüm üzerinde tıklayarak düzenleyin, fotoğraf değiştirin veya yeni bölüm/sekme ekleyin:
@@ -1418,19 +1418,12 @@ export function AdminDashboard({
 
             <div>
               <label className="block text-xs font-medium text-[#191919]">
-                Görsel (Yükle, Galeriden Seç veya URL Gir)
+                Duyuru Fotoğrafı (Bilgisayardan Yükle veya Galeriden Seç)
               </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="text"
-                  value={postImage}
-                  onChange={(e) => setPostImage(e.target.value)}
-                  placeholder="/images/katalog/01-koy-ve-cevre/01_yildizeli_koy_manzarasi.webp"
-                  className="flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs"
-                />
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs font-medium hover:bg-[#f4f3ef]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#191919] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#333333]">
                   <Upload className="h-3.5 w-3.5" />
-                  Yükle
+                  Fotoğraf Yükle
                   <input
                     type="file"
                     accept="image/*"
@@ -1438,14 +1431,16 @@ export function AdminDashboard({
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
                       if (f) {
-                        const url = await uploadFile(f);
+                        const url = await uploadFile(f, {
+                          addToGallery: true,
+                          title: postTitle || f.name,
+                          album: "Dernek Faaliyetleri",
+                        });
                         if (url) setPostImage(url);
                       }
                     }}
                   />
                 </label>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsGalleryPickerOpen(true)}
@@ -1466,7 +1461,7 @@ export function AdminDashboard({
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100 transition"
                   >
-                    Görseli Kaldır
+                    Fotoğrafı Kaldır
                   </button>
                 )}
               </div>
@@ -1509,19 +1504,12 @@ export function AdminDashboard({
 
             <div>
               <label className="block text-xs font-medium text-[#191919]">
-                Ek Belge / PDF (İsteğe Bağlı)
+                Ek Belge / Dosya (İsteğe Bağlı)
               </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="text"
-                  value={postAttachment}
-                  onChange={(e) => setPostAttachment(e.target.value)}
-                  placeholder="PDF veya belge bağlantısı..."
-                  className="flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs"
-                />
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs font-medium hover:bg-[#f4f3ef]">
+              <div className="mt-1.5 flex items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#f4f3ef]">
                   <Upload className="h-3.5 w-3.5" />
-                  Belge
+                  {postAttachment ? "Belgeyi Değiştir" : "+ Belge Seç ve Yükle"}
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx"
@@ -1535,6 +1523,15 @@ export function AdminDashboard({
                     }}
                   />
                 </label>
+                {postAttachment && (
+                  <button
+                    type="button"
+                    onClick={() => setPostAttachment("")}
+                    className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700"
+                  >
+                    Belgeyi Kaldır
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1852,19 +1849,12 @@ export function AdminDashboard({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#191919]">
-                Merhum / Merhume Fotoğrafı (Opsiyonel)
+                Merhum / Merhume Fotoğrafı (İsteğe Bağlı)
               </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="text"
-                  value={condPhotoUrl}
-                  onChange={(e) => setCondPhotoUrl(e.target.value)}
-                  placeholder="Görsel bağlantısı veya yükle..."
-                  className="flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs"
-                />
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs font-medium text-[#191919] hover:bg-[#f4f3ef]">
+              <div className="mt-1.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-white px-3.5 py-2 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]">
                   <Upload className="h-3.5 w-3.5" />
-                  Yükle
+                  {condPhotoUrl ? "Fotoğrafı Değiştir" : "+ Fotoğraf Seç ve Yükle"}
                   <input
                     type="file"
                     accept="image/*"
@@ -2283,20 +2273,12 @@ export function AdminDashboard({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#191919]">
-                Görsel Dosyası veya URL *
+                Fotoğraf Dosyası Seçin *
               </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={galUrl}
-                  onChange={(e) => setGalUrl(e.target.value)}
-                  placeholder="/uploads/..."
-                  className="flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs"
-                />
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs font-medium hover:bg-[#f4f3ef]">
+              <div className="mt-1.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-white px-3.5 py-2 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]">
                   <Upload className="h-3.5 w-3.5" />
-                  Yükle
+                  {galUrl ? "Başka Fotoğraf Seç" : "+ Bilgisayardan / Telefondan Fotoğraf Seç"}
                   <input
                     type="file"
                     accept="image/*"
@@ -2445,6 +2427,7 @@ export function AdminDashboard({
         <MenuFooterTab
           settings={settingsForm}
           setSettings={setSettingsForm}
+          pages={data.pages || []}
           onSave={handleSaveSettings}
         />
       )}

@@ -464,7 +464,7 @@ export function UsersAuditTab({
         <div className="rounded-xl border border-[#e6e5e0] bg-white p-5">
           <h2 className="flex items-center gap-1.5 text-base font-semibold text-[#191919]">
             <ShieldAlert className="h-4 w-4 text-red-700" />
-            Son İşlem Günlüğü (Audit Log — Son {logs.length} Kayıt)
+            Son Yönetim İşlemleri Kaydı (Son {logs.length} İşlem)
           </h2>
           {/* Mobile Stacked Cards (under md) */}
           <div className="mt-4 space-y-3 md:hidden">

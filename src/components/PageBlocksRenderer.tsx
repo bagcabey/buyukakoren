@@ -208,7 +208,7 @@ function getBodySizeClass(size?: string): string {
 }
 
 export const BLOCK_TYPE_LABELS: Record<string, string> = {
-  hero: "Üst Manşet (Hero)",
+  hero: "Üst Karşılama Manşeti",
   rich_text: "Zengin Metin & Açıklama",
   image: "Tekil Büyük Fotoğraf",
   image_text: "Fotoğraf + Metin Yan Yana",
@@ -219,8 +219,8 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   timeline: "Tarihçe & Nüfus Çizelgesi",
   gallery_preview: "Fotoğraf Galerisi Vitrini",
   latest_posts: "Duyuru & Haber Listesi",
-  cta: "Çağrı Kutusu (CTA)",
-  faq: "Sıkça Sorulan Sorular (SSS)",
+  cta: "Çağrı & Yönlendirme Kutusu",
+  faq: "Sıkça Sorulan Sorular",
   iban_card: "Dernek IBAN & Bağış Kartı",
   board_members: "Yönetim Kurulu Listesi",
   contact_card: "İletişim Bilgileri & Form",
@@ -347,7 +347,7 @@ export function PageBlocksRenderer({
               </div>
             )}
 
-            {/* Interactive WordPress / Elementor Wrapper */}
+            {/* Interactive Visual Wrapper */}
             <div
               onClick={(e) => {
                 // Prevent navigating links while inside visual canvas
@@ -363,7 +363,7 @@ export function PageBlocksRenderer({
                   : "hover:ring-2 hover:ring-[#191919]/50 hover:ring-offset-2"
               } ${isHidden ? "opacity-55 grayscale" : ""}`}
             >
-              {/* Floating Top Elementor Action Bar */}
+              {/* Floating Top Action Bar */}
               <div
                 onClick={(e) => e.stopPropagation()}
                 className={`z-30 flex flex-wrap items-center justify-between gap-2 rounded-t-xl px-3 py-1.5 text-xs shadow-md transition-opacity ${
@@ -475,7 +475,7 @@ export function PageBlocksRenderer({
               <div>{renderedSection}</div>
             </div>
 
-            {/* WordPress Gutenberg Between-Section "+ Yeni Bölüm / Sekme Ekle" Divider */}
+            {/* Between-Section "+ Yeni Bölüm / Sekme Ekle" Divider */}
             <div className="group/ins relative flex items-center justify-center py-2">
               <div className="h-px w-full bg-[#e6e5e0] transition-colors group-hover/ins:bg-[#b5091a]/50" />
               <button

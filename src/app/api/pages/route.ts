@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated, requireAdminAuth } from "@/lib/auth";
+import { slugifyTR } from "@/lib/format";
 import { appendAuditLog } from "@/lib/security-store";
 import {
   deletePageConfig,
@@ -51,7 +52,7 @@ export async function PUT(req: Request) {
 
   try {
     const body = (await req.json()) as {
-      slug: string;
+      slug?: string;
       title: string;
       seo_title?: string;
       seo_description?: string;
@@ -64,29 +65,49 @@ export async function PUT(req: Request) {
       expected_version?: number;
     };
 
-    if (!body.slug?.trim() || !body.title?.trim() || !Array.isArray(body.blocks)) {
+    if (!body.title?.trim() || !Array.isArray(body.blocks)) {
       return NextResponse.json(
-        { error: "Sayfa adresi (slug), başlık ve blok listesi zorunludur." },
+        { error: "Sayfa başlığı ve içerik bölümleri zorunludur." },
         { status: 400 }
       );
     }
 
-    const cleanSlug =
-      body.slug.trim() === "/"
-        ? "/"
-        : `/${body.slug
-            .trim()
-            .replace(/^\/+|\/+$/g, "")
-            .toLowerCase()
-            .replace(/[^a-z0-9/-]+/g, "-")}`;
-
     const reservedPrefixes = ["/admin", "/yonetmenbgc", "/api"];
+    let cleanSlug = "";
+    const rawSlugInput = typeof body.slug === "string" ? body.slug.trim() : "";
+
+    if (rawSlugInput === "/") {
+      cleanSlug = "/";
+    } else if (rawSlugInput.length > 0) {
+      const segments = rawSlugInput
+        .replace(/^\/+|\/+$/g, "")
+        .split("/")
+        .map((seg) => slugifyTR(seg))
+        .filter(Boolean);
+      cleanSlug = segments.length > 0 ? `/${segments.join("/")}` : `/${slugifyTR(body.title) || `sayfa-${Date.now()}`}`;
+    } else {
+      // Otomatik sayfa adresleme: yalnızca başlık girildiğinde benzersiz bağlantı adresi üret
+      const baseSegment = slugifyTR(body.title) || `sayfa-${Date.now()}`;
+      const existingPages = await getPages(false);
+      const usedSlugs = new Set(existingPages.map((p) => p.slug));
+      let candidate = `/${baseSegment}`;
+      let counter = 2;
+      while (
+        usedSlugs.has(candidate) ||
+        reservedPrefixes.some((p) => candidate === p || candidate.startsWith(`${p}/`))
+      ) {
+        candidate = `/${baseSegment}-${counter}`;
+        counter++;
+      }
+      cleanSlug = candidate;
+    }
+
     if (
       cleanSlug !== "/" &&
       reservedPrefixes.some((p) => cleanSlug === p || cleanSlug.startsWith(`${p}/`))
     ) {
       return NextResponse.json(
-        { error: "Bu URL yolu sistem tarafından ayrılmıştır." },
+        { error: "Bu sayfa adresi sistem tarafından ayrılmıştır." },
         { status: 400 }
       );
     }
@@ -229,7 +250,7 @@ export async function DELETE(req: Request) {
   const rawSlug = searchParams.get("slug");
   const verParam = searchParams.get("version");
   if (!rawSlug) {
-    return NextResponse.json({ error: "Sayfa adresi (slug) gerekli." }, { status: 400 });
+    return NextResponse.json({ error: "Silinecek sayfa belirtilmedi." }, { status: 400 });
   }
 
   const normalized =

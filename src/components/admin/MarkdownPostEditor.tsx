@@ -37,11 +37,14 @@ export function MarkdownPostEditor({
   const [showCheatsheet, setShowCheatsheet] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Smart selection insertion helper
   function insertFormat(prefix: string, suffix = "", defaultPlaceholder = "") {
     const el = textareaRef.current;
     if (!el) {
-      onChange(value ? `${value}\n\n${prefix}${defaultPlaceholder}${suffix}` : `${prefix}${defaultPlaceholder}${suffix}`);
+      onChange(
+        value
+          ? `${value}\n\n${prefix}${defaultPlaceholder}${suffix}`
+          : `${prefix}${defaultPlaceholder}${suffix}`
+      );
       return;
     }
 
@@ -54,21 +57,21 @@ export function MarkdownPostEditor({
     const nextValue = value.slice(0, start) + replacement + value.slice(end);
     onChange(nextValue);
 
-    // Reposition cursor
     setTimeout(() => {
       el.focus();
       const newCursorPos = start + prefix.length + contentToWrap.length;
-      el.setSelectionRange(
-        start + prefix.length,
-        newCursorPos
-      );
+      el.setSelectionRange(start + prefix.length, newCursorPos);
     }, 0);
   }
 
   function insertBlock(prefix: string, defaultPlaceholder = "") {
     const el = textareaRef.current;
     if (!el) {
-      onChange(value ? `${value.trimEnd()}\n\n${prefix}${defaultPlaceholder}` : `${prefix}${defaultPlaceholder}`);
+      onChange(
+        value
+          ? `${value.trimEnd()}\n\n${prefix}${defaultPlaceholder}`
+          : `${prefix}${defaultPlaceholder}`
+      );
       return;
     }
 
@@ -78,7 +81,6 @@ export function MarkdownPostEditor({
 
     let insertion = "";
     if (selectedText) {
-      // Prefix each line if multiline
       insertion = selectedText
         .split("\n")
         .map((line) => `${prefix}${line}`)
@@ -87,11 +89,14 @@ export function MarkdownPostEditor({
       insertion = `${prefix}${defaultPlaceholder}`;
     }
 
-    // Ensure empty line before if needed
     const before = value.slice(0, start);
     const after = value.slice(end);
     const needsNewlineBefore = before.length > 0 && !before.endsWith("\n\n");
-    const prefixNewline = needsNewlineBefore ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const prefixNewline = needsNewlineBefore
+      ? before.endsWith("\n")
+        ? "\n"
+        : "\n\n"
+      : "";
 
     const nextValue = before + prefixNewline + insertion + "\n\n" + after;
     onChange(nextValue);
@@ -122,7 +127,7 @@ export function MarkdownPostEditor({
             }`}
           >
             <PenLine className="h-3.5 w-3.5" />
-            Düzenle
+            Yazıyı Düzenle
           </button>
           <button
             type="button"
@@ -145,7 +150,7 @@ export function MarkdownPostEditor({
               type="button"
               onClick={() => insertBlock("## ", "Bölüm Başlığı")}
               className="inline-flex h-7 items-center justify-center rounded border border-[#e6e5e0] bg-white px-2 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]"
-              title="Başlık 2 (H2)"
+              title="Büyük Alt Başlık"
             >
               <Heading2 className="h-3.5 w-3.5" />
             </button>
@@ -153,7 +158,7 @@ export function MarkdownPostEditor({
               type="button"
               onClick={() => insertBlock("### ", "Alt Başlık")}
               className="inline-flex h-7 items-center justify-center rounded border border-[#e6e5e0] bg-white px-2 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]"
-              title="Başlık 3 (H3)"
+              title="Küçük Alt Başlık"
             >
               <Heading3 className="h-3.5 w-3.5" />
             </button>
@@ -164,7 +169,7 @@ export function MarkdownPostEditor({
               type="button"
               onClick={() => insertFormat("**", "**", "kalın metin")}
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="Kalın (Bold)"
+              title="Kalın Yazı"
             >
               <Bold className="h-3.5 w-3.5" />
             </button>
@@ -172,7 +177,7 @@ export function MarkdownPostEditor({
               type="button"
               onClick={() => insertFormat("*", "*", "italik metin")}
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="İtalik"
+              title="Eğik Yazı"
             >
               <Italic className="h-3.5 w-3.5" />
             </button>
@@ -197,9 +202,11 @@ export function MarkdownPostEditor({
             </button>
             <button
               type="button"
-              onClick={() => insertBlock("> ", "Önemli alıntı veya duyuru notu")}
+              onClick={() =>
+                insertBlock("> ", "Önemli alıntı veya duyuru notu")
+              }
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="Alıntı (Blockquote)"
+              title="Vurgulu Alıntı Kutusu"
             >
               <Quote className="h-3.5 w-3.5" />
             </button>
@@ -208,17 +215,23 @@ export function MarkdownPostEditor({
 
             <button
               type="button"
-              onClick={() => insertFormat("[", "](https://...)", "Bağlantı Başlığı")}
+              onClick={() => insertFormat("[", "](/iletisim)", "Bağlantı Yazısı")}
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="Köprü / Link"
+              title="Sayfa Bağlantısı Ekle"
             >
               <Link2 className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => insertFormat("![", "](https://.../gorsel.webp)", "Görsel Açıklaması")}
+              onClick={() =>
+                insertFormat(
+                  "![",
+                  "](/images/katalog/01-koy-cevresi/01_kalekoy_kivsak_arasi_manzara.webp)",
+                  "Fotoğraf Açıklaması"
+                )
+              }
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="Görsel Ekle"
+              title="Fotoğraf Ekle"
             >
               <ImageIcon className="h-3.5 w-3.5" />
             </button>
@@ -226,7 +239,7 @@ export function MarkdownPostEditor({
               type="button"
               onClick={() => insertBlock("---\n", "")}
               className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#e6e5e0] bg-white text-[#191919] hover:bg-[#f4f3ef]"
-              title="Yatay Çizgi (Ayrıcı)"
+              title="Ayırıcı Çizgi"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -239,10 +252,10 @@ export function MarkdownPostEditor({
                   ? "border-[#191919] bg-[#191919] text-white"
                   : "border-[#e6e5e0] bg-white text-[#666560] hover:text-[#191919]"
               }`}
-              title="Biçimlendirme Kılavuzu"
+              title="Yazı Biçimlendirme İpuçları"
             >
               <HelpCircle className="h-3 w-3" />
-              Kılavuz
+              İpuçları
             </button>
           </div>
         )}
@@ -251,39 +264,35 @@ export function MarkdownPostEditor({
       {/* Cheatsheet Accordion */}
       {showCheatsheet && activeTab === "edit" && (
         <div className="border-b border-[#e6e5e0] bg-[#f4f3ef] px-4 py-3 text-xs text-[#4a4945]">
-          <p className="font-semibold text-[#191919]">Hızlı Markdown Kılavuzu:</p>
+          <p className="font-semibold text-[#191919]">
+            Hızlı Yazı Biçimlendirme İpuçları:
+          </p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">## Başlık</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Ana başlık (H2)</p>
+              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">
+                ## Başlık
+              </code>
+              <p className="mt-0.5 text-[10px] text-[#666560]">Alt başlık</p>
             </div>
             <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">**kalın**</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Kalın vurgulu metin</p>
+              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">
+                **kalın**
+              </code>
+              <p className="mt-0.5 text-[10px] text-[#666560]">
+                Kalın vurgulu yazı
+              </p>
             </div>
             <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">*italik*</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">İtalik metin</p>
+              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">
+                *eğik*
+              </code>
+              <p className="mt-0.5 text-[10px] text-[#666560]">Eğik yazı</p>
             </div>
             <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">- Madde</code>
+              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">
+                - Madde
+              </code>
               <p className="mt-0.5 text-[10px] text-[#666560]">Madde listesi</p>
-            </div>
-            <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">[Başlık](URL)</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Tıklanabilir link</p>
-            </div>
-            <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">&gt; Alıntı</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Vurgulu kutu alıntısı</p>
-            </div>
-            <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">![Metin](URL)</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Görsel yerleştirme</p>
-            </div>
-            <div>
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-mono">---</code>
-              <p className="mt-0.5 text-[10px] text-[#666560]">Yatay bölücü çizgi</p>
             </div>
           </div>
         </div>
@@ -298,7 +307,7 @@ export function MarkdownPostEditor({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full resize-y rounded-b-none border-0 p-3.5 font-mono text-xs leading-relaxed text-[#191919] focus:outline-none focus:ring-0 sm:text-sm"
+          className="w-full resize-y rounded-b-none border-0 p-3.5 text-xs leading-relaxed text-[#191919] focus:outline-none focus:ring-0 sm:text-sm"
         />
       ) : (
         <div className="min-h-[200px] max-h-[500px] overflow-y-auto p-4 sm:p-6">
@@ -312,7 +321,7 @@ export function MarkdownPostEditor({
               <PenLine className="h-8 w-8 text-[#e6e5e0]" />
               <p className="mt-2 text-xs font-medium">Henüz içerik girilmedi.</p>
               <p className="text-[11px] text-[#666560]">
-                Canlı önizlemeyi görmek için &quot;Düzenle&quot; sekmesine geçip yazmaya başlayın.
+                Canlı önizlemeyi görmek için &quot;Yazıyı Düzenle&quot; sekmesine geçip yazmaya başlayın.
               </p>
             </div>
           )}
@@ -323,15 +332,17 @@ export function MarkdownPostEditor({
       <div className="flex items-center justify-between border-t border-[#e6e5e0] bg-[#fbfbfa] px-3.5 py-2 text-[11px] text-[#666560]">
         <div className="flex items-center gap-2">
           <span>
-            {wordCount} <strong className="font-medium text-[#191919]">kelime</strong>
+            {wordCount}{" "}
+            <strong className="font-medium text-[#191919]">kelime</strong>
           </span>
           <span>•</span>
           <span>
-            {charCount} <strong className="font-medium text-[#191919]">karakter</strong>
+            {charCount}{" "}
+            <strong className="font-medium text-[#191919]">karakter</strong>
           </span>
         </div>
-        <span className="hidden font-mono text-[10px] text-[#888780] sm:inline">
-          Markdown &amp; HTML Destekli Zengin Editör
+        <span className="hidden text-[10px] text-[#888780] sm:inline">
+          Kolay Yazı ve Biçimlendirme Alanı
         </span>
       </div>
     </div>

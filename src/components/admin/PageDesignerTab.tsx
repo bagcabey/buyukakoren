@@ -70,7 +70,7 @@ const BLOCK_TEMPLATES: BlockTemplateDef[] = [
   {
     type: "hero",
     category: "visual",
-    label: "Üst Manşet (Hero)",
+    label: "Üst Karşılama Manşeti",
     description: "Sayfanın en üstündeki büyük karşılama başlığı, fotoğraf ve yönlendirme butonları.",
     defaultData: {
       badge: "Sivas • Yıldızeli • Büyükakören",
@@ -338,7 +338,7 @@ const BLOCK_TEMPLATES: BlockTemplateDef[] = [
   {
     type: "cta",
     category: "village",
-    label: "Çağrı & Yönlendirme Kutusu (CTA)",
+    label: "Çağrı & Yönlendirme Kutusu",
     description: "Ziyaretçileri iletişim, bağış veya taziye sayfasına yönlendiren dikkat çekici bant.",
     defaultData: {
       theme: "dark",
@@ -552,6 +552,45 @@ const ACCENT_COLOR_PRESETS = [
   { label: "Çivit Moru", value: "#4338ca" },
 ];
 
+function autoGenerateTurkishSlug(
+  title: string,
+  existingSlugs: string[]
+): string {
+  const trMap: Record<string, string> = {
+    ç: "c",
+    Ç: "c",
+    ğ: "g",
+    Ğ: "g",
+    ı: "i",
+    I: "i",
+    İ: "i",
+    ö: "o",
+    Ö: "o",
+    ş: "s",
+    Ş: "s",
+    ü: "u",
+    Ü: "u",
+  };
+  const base =
+    title
+      .trim()
+      .split("")
+      .map((ch) => trMap[ch] ?? ch)
+      .join("")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || `sayfa-${Date.now().toString(36)}`;
+
+  let candidate = `/${base}`;
+  let counter = 2;
+  const set = new Set(existingSlugs.map((s) => s.toLowerCase()));
+  while (set.has(candidate)) {
+    candidate = `/${base}-${counter}`;
+    counter += 1;
+  }
+  return candidate;
+}
+
 function cloneTemplate(type: ExtendedBlockType, order: number): PageBlock {
   const tpl =
     BLOCK_TEMPLATES.find((t) => t.type === type) || BLOCK_TEMPLATES[4];
@@ -645,10 +684,10 @@ export function PageDesignerTab({
     itemIndex?: number;
   } | null>(null);
 
-  // Create New Page Modal State
+  // Create New Page Modal State (Automatic URL generation from title!)
   const [creatingNewPage, setCreatingNewPage] = useState(false);
-  const [newPageSlug, setNewPageSlug] = useState("");
   const [newPageTitle, setNewPageTitle] = useState("");
+  const [newPageShowInMenu, setNewPageShowInMenu] = useState(true);
 
   useEffect(() => {
     if (initialSlug && initialSlug !== selectedSlug) {
@@ -866,24 +905,21 @@ export function PageDesignerTab({
 
   async function handleCreateNewPage(e: React.FormEvent) {
     e.preventDefault();
-    const cleanedSlug =
-      "/" +
-      newPageSlug
-        .trim()
-        .toLowerCase()
-        .replace(/^\/+/, "")
-        .replace(/[^a-z0-9-\/]/g, "-");
-    if (cleanedSlug === "/" || cleanedSlug.length < 2 || !newPageTitle.trim()) {
-      notify("Geçerli bir URL yolu (/tarihce gibi) ve sayfa başlığı girin.", true);
+    if (!newPageTitle.trim()) {
+      notify("Lütfen yeni sayfa veya sekme adını yazın.", true);
       return;
     }
+    const autoSlug = autoGenerateTurkishSlug(
+      newPageTitle,
+      allPages.map((p) => p.slug)
+    );
     const created: PageConfig = {
-      slug: cleanedSlug,
+      slug: autoSlug,
       title: newPageTitle.trim(),
       seo_title: `${newPageTitle.trim()} | Büyük Akören Köyü Derneği`,
       seo_description: "",
       status: "published",
-      show_in_menu: true,
+      show_in_menu: newPageShowInMenu,
       menu_order: allPages.length + 10,
       menu_label: newPageTitle.trim(),
       updated_at: new Date().toISOString(),
@@ -894,7 +930,6 @@ export function PageDesignerTab({
       ],
     };
     setCreatingNewPage(false);
-    setNewPageSlug("");
     setNewPageTitle("");
     setSelectedSlug(created.slug);
     setDraftPage(created);
@@ -1010,7 +1045,7 @@ export function PageDesignerTab({
 
   return (
     <div className="mt-5 space-y-4">
-      {/* TOP WORDPRESS / ELEMENTOR STUDIO BAR */}
+      {/* TOP LIVE STUDIO BAR */}
       <div className="sticky top-2 z-40 rounded-2xl border border-[#e6e5e0] bg-white/95 p-3.5 shadow-lg backdrop-blur-md">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Left: Title + Page Selector Pills */}
@@ -1028,7 +1063,7 @@ export function PageDesignerTab({
             >
               {allPages.map((p) => (
                 <option key={p.slug} value={p.slug}>
-                  📄 {p.title} ({p.slug})
+                  📄 {p.title}
                 </option>
               ))}
             </select>
@@ -1039,7 +1074,7 @@ export function PageDesignerTab({
               className="inline-flex items-center gap-1 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] px-3 py-2 text-xs font-semibold text-[#191919] hover:border-[#191919] hover:bg-[#f4f3ef]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Yeni Sayfa Aç
+              Yeni Sayfa / Sekme Aç
             </button>
           </div>
 
@@ -1142,7 +1177,7 @@ export function PageDesignerTab({
           })}
         </div>
 
-        {/* Create New Page Form Drawer */}
+        {/* Create New Page Form Drawer (100% Automatic Addressing) */}
         {creatingNewPage && (
           <form
             onSubmit={handleCreateNewPage}
@@ -1151,24 +1186,25 @@ export function PageDesignerTab({
             <input
               type="text"
               required
-              placeholder="Yeni Sayfa Başlığı (Örn. Köy Konağı & Misafirhane)"
+              placeholder="Yeni Sayfa veya Sekme Adı (Örn. Köy Konağı & Misafirhane)"
               value={newPageTitle}
               onChange={(e) => setNewPageTitle(e.target.value)}
-              className="min-w-[220px] flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs"
+              className="min-w-[240px] flex-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs"
             />
-            <input
-              type="text"
-              required
-              placeholder="Sayfa Adresi (Örn. /koy-konagi)"
-              value={newPageSlug}
-              onChange={(e) => setNewPageSlug(e.target.value)}
-              className="w-48 rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 font-mono text-xs"
-            />
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs font-semibold text-[#191919]">
+              <input
+                type="checkbox"
+                checked={newPageShowInMenu}
+                onChange={(e) => setNewPageShowInMenu(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-[#e6e5e0]"
+              />
+              Üst Menüde Göster
+            </label>
             <button
               type="submit"
               className="rounded-lg bg-[#191919] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#333333]"
             >
-              Sayfayı Oluştur ve Aç
+              Sayfayı Otomatik Oluştur ve Aç
             </button>
             <button
               type="button"
@@ -1200,7 +1236,7 @@ export function PageDesignerTab({
       {/* MAIN SPLIT WORKSPACE: LIVE CANVAS (LEFT 7 COLS) + INSPECTOR (RIGHT 5 COLS) */}
       {draftPage && (
         <div className="grid items-start gap-6 lg:grid-cols-12">
-          {/* LEFT: LIVE INTERACTIVE WORDPRESS CANVAS */}
+          {/* LEFT: LIVE INTERACTIVE CANVAS */}
           <div className="lg:col-span-7 xl:col-span-8">
             <div className="overflow-hidden rounded-2xl border-2 border-[#e6e5e0] bg-[#f4f3ef] p-3 sm:p-5">
               {/* Browser Frame Header */}
@@ -1258,7 +1294,7 @@ export function PageDesignerTab({
             </div>
           </div>
 
-          {/* RIGHT: CONTEXTUAL WORDPRESS / ELEMENTOR INSPECTOR */}
+          {/* RIGHT: CONTEXTUAL INSPECTOR */}
           <div className="sticky top-28 space-y-4 lg:col-span-5 xl:col-span-4">
             <div className="overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white shadow-md">
               {/* Inspector Header & Tabs */}
@@ -1343,6 +1379,7 @@ export function PageDesignerTab({
                 {inspectorTab === "content" && selectedBlock && (
                   <BlockContentInspector
                     block={selectedBlock}
+                    allPages={allPages}
                     galleryPhotos={galleryPhotos}
                     onUpdate={(k, v) => updateBlockData(selectedBlock.id, k, v)}
                     onOpenPicker={(fieldKey, itemIndex) =>
@@ -1714,11 +1751,13 @@ export function PageDesignerTab({
  * ========================================================================== */
 function BlockContentInspector({
   block,
+  allPages,
   onUpdate,
   onOpenPicker,
   uploadFile,
 }: {
   block: PageBlock;
+  allPages: PageConfig[];
   galleryPhotos: GalleryPhoto[];
   onUpdate: (key: string, val: unknown) => void;
   onOpenPicker: (fieldKey: string, itemIndex?: number) => void;
@@ -1997,7 +2036,7 @@ function BlockContentInspector({
         </div>
       )}
 
-      {/* Buttons (Hero & CTA) */}
+      {/* Buttons (Hero & CTA) with Automatic Page Target Selector */}
       {(bType === "hero" || bType === "cta") && (
         <div className="space-y-2.5 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-3.5">
           <p className="font-bold text-[#191919]">Yönlendirme Butonları</p>
@@ -2016,15 +2055,19 @@ function BlockContentInspector({
             </div>
             <div>
               <label className="block text-[11px] text-[#666560]">
-                1. Buton Sayfa Adresi
+                1. Butonun Açacağı Sayfa
               </label>
-              <input
-                type="text"
-                placeholder="Örn. /koyumuz"
-                value={str("primary_href")}
+              <select
+                value={str("primary_href") || "/koyumuz"}
                 onChange={(e) => onUpdate("primary_href", e.target.value)}
                 className="mt-0.5 w-full rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1.5"
-              />
+              >
+                {allPages.map((pg) => (
+                  <option key={pg.slug} value={pg.slug}>
+                    {pg.title}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-[11px] text-[#666560]">
@@ -2040,15 +2083,19 @@ function BlockContentInspector({
             </div>
             <div>
               <label className="block text-[11px] text-[#666560]">
-                2. Buton Sayfa Adresi
+                2. Butonun Açacağı Sayfa
               </label>
-              <input
-                type="text"
-                placeholder="Örn. /iletisim"
-                value={str("secondary_href")}
+              <select
+                value={str("secondary_href") || "/iletisim"}
                 onChange={(e) => onUpdate("secondary_href", e.target.value)}
                 className="mt-0.5 w-full rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1.5"
-              />
+              >
+                {allPages.map((pg) => (
+                  <option key={pg.slug} value={pg.slug}>
+                    {pg.title}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
@@ -2085,6 +2132,7 @@ function BlockContentInspector({
                 ? (d.cards as Record<string, unknown>[])
                 : []
             }
+            allPages={allPages}
             onChange={(next) => onUpdate("cards", next)}
             onPickCardPhoto={(cardIdx) => onOpenPicker("card_image", cardIdx)}
             uploadFile={uploadFile}
@@ -2156,10 +2204,12 @@ function BlockContentInspector({
  * ========================================================================== */
 function CardItemsEditor({
   cards,
+  allPages,
   onChange,
   onPickCardPhoto,
 }: {
   cards: Record<string, unknown>[];
+  allPages: PageConfig[];
   onChange: (next: Record<string, unknown>[]) => void;
   onPickCardPhoto: (cardIdx: number) => void;
   uploadFile: (file: File) => Promise<string | null>;
@@ -2305,7 +2355,7 @@ function CardItemsEditor({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[10px] font-semibold text-[#666560]">
-                  Link Yazısı (Opsiyonel)
+                  Buton Yazısı (İsteğe Bağlı)
                 </label>
                 <input
                   type="text"
@@ -2317,15 +2367,20 @@ function CardItemsEditor({
               </div>
               <div>
                 <label className="block text-[10px] font-semibold text-[#666560]">
-                  Link Adresi
+                  Açılacak Sayfa
                 </label>
-                <input
-                  type="text"
-                  placeholder="Örn. /duyurular"
+                <select
                   value={(card.link_href as string) || ""}
                   onChange={(e) => updateCard(idx, "link_href", e.target.value)}
-                  className="mt-0.5 w-full rounded border border-[#e6e5e0] px-2 py-1 text-xs"
-                />
+                  className="mt-0.5 w-full rounded border border-[#e6e5e0] bg-white px-2 py-1 text-xs"
+                >
+                  <option value="">Yönlendirme Yok</option>
+                  {allPages.map((pg) => (
+                    <option key={pg.slug} value={pg.slug}>
+                      {pg.title}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>
@@ -2589,13 +2644,13 @@ function BlockStyleInspector({
       <div>
         <label className="mb-1.5 flex items-center gap-1.5 font-bold text-[#191919]">
           <Type className="h-3.5 w-3.5 text-[#b5091a]" />
-          Yazı Tipi (Font Ailesi)
+          Yazı Tipi Görünümü
         </label>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { k: "sans", l: "Modern (Sans)", sample: "font-sans" },
+            { k: "sans", l: "Düz & Modern", sample: "font-sans" },
             { k: "serif", l: "Klasik Kitap", sample: "font-serif" },
-            { k: "mono", l: "Resmî / Teknik", sample: "font-mono" },
+            { k: "mono", l: "Daktilo / Resmî", sample: "font-mono" },
           ].map((f) => (
             <button
               key={f.k}

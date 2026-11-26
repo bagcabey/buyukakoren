@@ -24,7 +24,6 @@ export function SerpSimulatorCard({
   onSeoDescChange,
   baseUrl = "buyukakoren.vercel.app",
 }: SerpSimulatorCardProps) {
-  // Displayed Title in SERP: explicit seoTitle or fallback to post title or placeholder
   const displayTitle = useMemo(() => {
     const raw = seoTitle.trim() || title.trim();
     if (!raw) return "Duyuru ve Haber Başlığı | Büyük Akören Köyü Derneği";
@@ -34,7 +33,6 @@ export function SerpSimulatorCard({
     return `${raw} | Büyükakören`;
   }, [seoTitle, title]);
 
-  // Displayed Description in SERP: explicit seoDesc or fallback to summary
   const displayDesc = useMemo(() => {
     const raw = seoDesc.trim() || description.trim();
     if (!raw) {
@@ -45,7 +43,6 @@ export function SerpSimulatorCard({
 
   const displaySlug = slug ? slug.replace(/^\//, "") : "duyuru-basligi";
 
-  // Title character metrics (recommended 50-60 chars)
   const titleLen = (seoTitle || title).length;
   const titleStatus = useMemo(() => {
     if (titleLen === 0) return { label: "Boş", color: "text-stone-400", bar: "bg-stone-200", percent: 0 };
@@ -55,7 +52,6 @@ export function SerpSimulatorCard({
     return { label: "Çok Uzun (Arama motoru kesebilir)", color: "text-red-600", bar: "bg-red-500", percent: 100 };
   }, [titleLen]);
 
-  // Description character metrics (recommended 135-160 chars)
   const descLen = (seoDesc || description).length;
   const descStatus = useMemo(() => {
     if (descLen === 0) return { label: "Boş", color: "text-stone-400", bar: "bg-stone-200", percent: 0 };
@@ -74,22 +70,21 @@ export function SerpSimulatorCard({
           </div>
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#191919]">
-              Google Arama Snippet Simülatörü (SERP Preview)
+              Google Arama Görünümü Önizlemesi
             </h3>
             <p className="text-[11px] text-[#666560]">
-              Yazınızın Google arama sonuçlarında nasıl görüneceğini canlı inceleyin
+              Yazınızın Google aramalarında nasıl görüneceğini canlı inceleyin
             </p>
           </div>
         </div>
         <span className="hidden items-center gap-1 rounded bg-[#f4f3ef] px-2 py-0.5 text-[10px] font-semibold text-[#191919] sm:inline-flex">
           <Sparkles className="h-3 w-3 text-amber-600" />
-          SEO Önerileri Aktif
+          Otomatik Görünüm
         </span>
       </div>
 
       {/* Realistic Google Search Card Box */}
       <div className="mt-4 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:p-5 font-sans">
-        {/* Google URL & Favicon Row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-[#191919] text-xs font-bold border border-stone-300">
@@ -107,10 +102,9 @@ export function SerpSimulatorCard({
           <MoreVertical className="h-4 w-4 text-[#70757a]" />
         </div>
 
-        {/* Google Result Title */}
         <div className="mt-2">
           <a
-            href="#serp-preview"
+            href="#arama-onizleme"
             onClick={(e) => e.preventDefault()}
             className="text-lg sm:text-xl font-medium leading-snug text-[#1a0dab] hover:underline cursor-pointer block line-clamp-1"
           >
@@ -118,7 +112,6 @@ export function SerpSimulatorCard({
           </a>
         </div>
 
-        {/* Google Snippet Description */}
         <div className="mt-1 text-[13px] leading-relaxed text-[#4d5156] line-clamp-2">
           <span className="font-normal text-[#70757a]">Bugün — </span>
           {displayDesc}
@@ -127,11 +120,10 @@ export function SerpSimulatorCard({
 
       {/* Inputs & Character Meters */}
       <div className="mt-4 space-y-3.5 pt-2">
-        {/* SEO Title Input */}
         <div>
           <div className="flex items-center justify-between text-xs">
             <label className="font-medium text-[#191919]">
-              Özel SEO Başlığı (Meta Title)
+              Arama Sonucu Başlığı (İsteğe Bağlı)
             </label>
             <div className="flex items-center gap-1.5 text-[11px]">
               <span className={`font-semibold ${titleStatus.color}`}>
@@ -142,12 +134,11 @@ export function SerpSimulatorCard({
           </div>
           <input
             type="text"
-            placeholder="Boş bırakılırsa haber başlığı otomatik kullanılır..."
+            placeholder="Boş bırakılırsa duyuru başlığı otomatik kullanılır..."
             value={seoTitle}
             onChange={(e) => onSeoTitleChange(e.target.value)}
             className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs focus:border-[#191919] focus:outline-none"
           />
-          {/* Progress Bar */}
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f0eee9]">
             <div
               className={`h-full transition-all duration-300 ${titleStatus.bar}`}
@@ -156,11 +147,10 @@ export function SerpSimulatorCard({
           </div>
         </div>
 
-        {/* SEO Description Input */}
         <div>
           <div className="flex items-center justify-between text-xs">
             <label className="font-medium text-[#191919]">
-              Özel Meta Açıklaması (Meta Description)
+              Arama Sonucu Kısa Açıklaması (İsteğe Bağlı)
             </label>
             <div className="flex items-center gap-1.5 text-[11px]">
               <span className={`font-semibold ${descStatus.color}`}>
@@ -171,12 +161,11 @@ export function SerpSimulatorCard({
           </div>
           <textarea
             rows={2}
-            placeholder="Boş bırakılırsa kısa özet otomatik kullanılır (ideal aralık 135-160 karakter)..."
+            placeholder="Boş bırakılırsa kısa özet otomatik kullanılır..."
             value={seoDesc}
             onChange={(e) => onSeoDescChange(e.target.value)}
             className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs focus:border-[#191919] focus:outline-none"
           />
-          {/* Progress Bar */}
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f0eee9]">
             <div
               className={`h-full transition-all duration-300 ${descStatus.bar}`}

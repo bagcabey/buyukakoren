@@ -1,6 +1,6 @@
 {
-  "version": 7,
-  "updated_at": "2026-11-15T05:05:06.505Z",
+  "version": 14,
+  "updated_at": "2026-11-26T15:05:18.322Z",
   "posts": [
     {
       "id": "post-1",
@@ -116,79 +116,7 @@
       "created_at": "2026-10-25T14:00:00.000Z"
     }
   ],
-  "condolences": [
-    {
-      "id": "cond-e2e-scenario-test",
-      "deceased_name": "Merhum Hacı Mehmet Demir",
-      "funeral_date": "2026-11-15",
-      "age_or_note": "Öğle Namazına Müteakip",
-      "burial_place": "Büyükakören Köyü Yukarı Mahalle Mezarlığı",
-      "message": "Merhuma Allah'tan rahmet, kederli ailesine başsağlığı dileriz.",
-      "relatives": "Ali Demir (Oğlu)",
-      "is_published": true,
-      "family_consent_confirmed": true,
-      "status": "published",
-      "created_at": "2026-11-15T05:05:06.502Z"
-    },
-    {
-      "deceased_name": "Merhum Hacı Mehmet Demir",
-      "funeral_date": "2026-11-15",
-      "age_or_note": "Öğle Namazı",
-      "burial_place": "Büyükakören Köy Camii ve Yukarı Mahalle Mezarlığı",
-      "message": "Merhuma Allah'tan rahmet, kederli ailesine başsağlığı dileriz.",
-      "relatives": "Ali Demir (Oğlu)",
-      "is_published": true,
-      "family_consent_confirmed": true,
-      "id": "cond-1794719029419",
-      "status": "published",
-      "created_at": "2026-11-15T05:03:49.417Z"
-    },
-    {
-      "deceased_name": "Merhum Hacı Mehmet Demir",
-      "funeral_date": "2026-11-15",
-      "funeral_prayer_time": "Öğle Namazı",
-      "funeral_location": "Büyükakören Köy Camii",
-      "cemetery_location": "Büyükakören Köyü Yukarı Mahalle Mezarlığı",
-      "contact_person": "Ali Demir (Oğlu)",
-      "contact_phone": "0532 111 22 33",
-      "notes": "Merhuma Allah'tan rahmet, kederli ailesine başsağlığı dileriz.",
-      "is_published": true,
-      "family_consent_confirmed": true,
-      "id": "cond-1794718920100",
-      "status": "published",
-      "created_at": "2026-11-15T05:02:00.097Z"
-    },
-    {
-      "deceased_name": "Merhum Hacı Mehmet Demir",
-      "funeral_date": "2026-11-15",
-      "funeral_prayer_time": "Öğle Namazı",
-      "funeral_location": "Büyükakören Köy Camii",
-      "cemetery_location": "Büyükakören Köyü Yukarı Mahalle Mezarlığı",
-      "contact_person": "Ali Demir (Oğlu)",
-      "contact_phone": "0532 111 22 33",
-      "notes": "Merhuma Allah'tan rahmet, kederli ailesine başsağlığı dileriz.",
-      "is_published": true,
-      "family_consent_confirmed": true,
-      "id": "cond-1794718724397",
-      "status": "published",
-      "created_at": "2026-11-15T04:58:44.395Z"
-    },
-    {
-      "deceased_name": "Merhum Hacı Mehmet Demir",
-      "funeral_date": "2026-11-15",
-      "funeral_prayer_time": "Öğle Namazı",
-      "funeral_location": "Büyükakören Köy Camii",
-      "cemetery_location": "Büyükakören Köyü Yukarı Mahalle Mezarlığı",
-      "contact_person": "Ali Demir (Oğlu)",
-      "contact_phone": "0532 111 22 33",
-      "notes": "Merhuma Allah'tan rahmet, kederli ailesine başsağlığı dileriz.",
-      "is_published": true,
-      "family_consent_confirmed": true,
-      "id": "cond-1794718566250",
-      "status": "published",
-      "created_at": "2026-11-15T04:56:06.249Z"
-    }
-  ],
+  "condolences": [],
   "gallery_photos": [
     {
       "id": "gal-kat-01",
@@ -1538,6 +1466,255 @@
             "title": "Yayın İlkeleri ve İletişim",
             "content": "## Yayın Sahibi Kuruluş\n\n**Büyük Akören Köyü Yardımlaşma, Dayanışma ve Kalkınma Derneği**\nYerleşim: Büyükakören Köyü, Yıldızeli / Sivas • Posta Kodu: 58502\n\n## İçerik Sorumluluğu ve Güncelleme\n\nPortal içerikleri dernek yönetimi tarafından yetkilendirilen yöneticiler ve editörler tarafından hazırlanır. Kütük numarası (DERBİS), vergi dairesi, kuruluş yılı ve güncel iletişim bilgileri yönetici panelinden girildiğinde otomatik olarak bu sayfada ve ilgili bölümlerde yayınlanır.\n\n## Yasal Belgeler\n\n- [KVKK Aydınlatma Metni](/kvkk)\n- [Gizlilik ve Çerez Politikası](/gizlilik)\n- [Kullanım Koşulları](/kullanim-kosullari)\n- [Dernek İletişim Formu](/iletisim)"
           }
+        }
+      ]
+    },
+    {
+      "slug": "/duyurular",
+      "title": "Duyurular & Haberler",
+      "seo_title": "Duyuru ve Haberler | Büyük Akören Köyü Derneği",
+      "seo_description": "Büyükakören Köyü ve derneğimizden en güncel haberler, resmî açıklamalar, toplantı kararları ve çevre duyuruları.",
+      "status": "published",
+      "show_in_menu": true,
+      "menu_order": 2,
+      "menu_label": "Duyuru & Haberler",
+      "updated_at": "2026-11-14T00:00:00.000Z",
+      "revisions": [],
+      "blocks": [
+        {
+          "id": "duyurular-hero",
+          "type": "hero",
+          "visible": true,
+          "order": 1,
+          "data": {
+            "badge": "Dernek Bülteni • Resmî Duyurular",
+            "title": "Duyurular, Haberler ve Açıklamalar",
+            "subtitle": "Büyükakören (Büyük Akören) Köyü ve derneğimizle ilgili tüm güncel gelişmeler, resmî açıklamalar ve duyurular."
+          }
+        }
+      ]
+    },
+    {
+      "slug": "/faaliyetler",
+      "title": "Faaliyet Raporları",
+      "seo_title": "Faaliyet Raporları ve Projeler | Büyük Akören Köyü",
+      "seo_description": "900 çam fidanı dikimi, köy mezarlığı imece temizliği, Sivas tarih-kültür gezisi ve köyümüz yararına tamamlanan faaliyet raporları.",
+      "status": "published",
+      "show_in_menu": true,
+      "menu_order": 3,
+      "menu_label": "Faaliyetler",
+      "updated_at": "2026-11-14T00:00:00.000Z",
+      "revisions": [],
+      "blocks": [
+        {
+          "id": "faaliyetler-hero",
+          "type": "hero",
+          "visible": true,
+          "order": 1,
+          "data": {
+            "badge": "Şeffaflık & Hesap Verebilirlik",
+            "title": "Faaliyet Raporları ve Köy Çalışmaları",
+            "subtitle": "Derneğimizin Büyükakören köyümüzde hayata geçirdiği projeler, devam eden çalışmalar ve planlanan faaliyetlerin güncel raporları."
+          }
+        }
+      ]
+    },
+    {
+      "slug": "/taziye",
+      "title": "Taziye & Vefat İlanları",
+      "seo_title": "Taziye ve Vefat İlanları | Büyükakören Köyü",
+      "seo_description": "Büyükakören Köyü sakinleri ve hemşehrilerimizin vefat duyuruları, cenaze vakitleri ve taziye mesajları.",
+      "status": "published",
+      "show_in_menu": true,
+      "menu_order": 4,
+      "menu_label": "Taziye",
+      "updated_at": "2026-11-14T00:00:00.000Z",
+      "revisions": [],
+      "blocks": [
+        {
+          "id": "taziye-hero",
+          "type": "hero",
+          "visible": true,
+          "order": 1,
+          "data": {
+            "badge": "Taziye & Başsağlığı Duyuruları",
+            "title": "Taziye Alanı",
+            "subtitle": "Köyümüzden ve gurbetteki hemşehrilerimizden vefat haberleri, cenaze vakitleri ve taziye duyuruları."
+          }
+        },
+        {
+          "id": "taziye-cta",
+          "type": "cta",
+          "visible": true,
+          "order": 2,
+          "data": {
+            "theme": "light",
+            "eyebrow": "Taziye Bildirimi",
+            "title": "Yeni Taziye Bildirimi İletmek İster misiniz?",
+            "description": "Vefat ve cenaze vakti duyurularını portalda yayımlatmak için İletişim sayfasından derneğimize hızlıca bilgi ulaştırabilirsiniz.",
+            "primary_label": "Taziye Bildirimi İlet",
+            "primary_href": "/iletisim"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "/galeri",
+      "title": "Fotoğraf Galerisi",
+      "seo_title": "Fotoğraf Galerisi | Büyük Akören, Yıldızeli ve Sivas",
+      "seo_description": "Büyükakören Köyü çevresi, Yıldızeli yaylaları, Sivas tarih-kültür mirası ve kırsal tarım yaşamından lisanslı fotoğraf arşivi.",
+      "status": "published",
+      "show_in_menu": true,
+      "menu_order": 7,
+      "menu_label": "Galeri",
+      "updated_at": "2026-11-14T00:00:00.000Z",
+      "revisions": [],
+      "blocks": [
+        {
+          "id": "galeri-hero",
+          "type": "hero",
+          "visible": true,
+          "order": 1,
+          "data": {
+            "badge": "Görsel Arşiv",
+            "title": "Fotoğraf Galerisi",
+            "subtitle": "Yıldızeli bölgesi, Sivas tarih-kültür durakları, kırsal yaşam ve millî mirasımızdan açık lisanslı görseller. Büyütmek ve yazar/lisans bilgisini incelemek için fotoğraflara tıklayabilirsiniz.",
+            "primary_label": "Köyümüzden Fotoğraf Gönderin",
+            "primary_href": "/iletisim"
+          }
+        },
+        {
+          "id": "galeri-cta",
+          "type": "cta",
+          "visible": true,
+          "order": 2,
+          "data": {
+            "theme": "light",
+            "eyebrow": "Köy Arşivi Katkısı",
+            "title": "Köyümüzden Fotoğraf Gönderin",
+            "description": "Doğrudan Büyükakören köyümüze ait eski veya yeni fotoğraflarınızı (yazar/çekim yılı notuyla) paylaşarak arşivimizi zenginleştirebilirsiniz.",
+            "primary_label": "Fotoğraf İletmek İçin Yazın",
+            "primary_href": "/iletisim"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "/misafirhane",
+      "title": "misafirhane",
+      "seo_title": "misafirhane | Büyük Akören Köyü Derneği",
+      "status": "published",
+      "show_in_menu": true,
+      "menu_order": 23,
+      "menu_label": "misafirhane",
+      "blocks": [
+        {
+          "id": "blk-1795705310511-j6gb",
+          "type": "rich_text",
+          "visible": true,
+          "order": 1,
+          "data": {
+            "eyebrow": "Bilgilendirme",
+            "title": "misafirhanemiz",
+            "content": "MİSAFİRHANE\n\n\nmerhaba sevgili köy halkı , burada misafir hane saatlerimize ulaşabilirisniz \n\npazartesi saat 12 den sonra açık olacak ve her gün aynı saatte açılacak yanlız hafta sonları dahil edlimeyecek cumartesi ve pazar günleri gün boyunca kapalı kalacak ",
+            "source_note": ""
+          }
+        },
+        {
+          "id": "blk-1795705313383-7i7w",
+          "type": "faq",
+          "visible": true,
+          "order": 2,
+          "data": {
+            "eyebrow": "Merak Edilenler",
+            "title": "bize kalırsa",
+            "items": [
+              {
+                "id": "fq-1",
+                "question": "kimler gelebilir",
+                "answer": "köyümüzün bütün halkı köy evlerine davetli sayılmıştır bu yüzden davetiye ya da benzer bir haber beklemeden ilgili saatler içerisinde köy dernek binasına ve köy evlerine katılımınız sağlanabilir "
+              }
+            ]
+          }
+        },
+        {
+          "id": "blk-1795705317017-uklf",
+          "type": "hero",
+          "visible": true,
+          "order": 3,
+          "data": {
+            "badge": "Sivas • Yıldızeli • Büyükakören",
+            "title": "misafirlerimize özel",
+            "subtitle": "merhaba sevgili köy hallkı burada yapmak istedikleirnizi görelim",
+            "image_url": "/images/katalog/04-kirsal-yasam-tarim/07_geminbeli_manzara.webp",
+            "image_alt": "Büyükakören Köyü Manzarası",
+            "primary_label": "Detaylı İncele",
+            "primary_href": "/koyumuz",
+            "secondary_label": "İletişim",
+            "secondary_href": "/iletisim"
+          }
+        },
+        {
+          "id": "blk-1795705321075-lw6m",
+          "type": "image_text",
+          "visible": true,
+          "order": 4,
+          "data": {
+            "eyebrow": "Büyükakören",
+            "title": "Fotoğraflı Tanıtım Bölümü",
+            "text": "Köyümüz ve derneğimiz hakkında detaylı açıklama metnini buraya yazabilirsiniz.",
+            "image_url": "/images/katalog/01-koy-cevresi/01_kalekoy_kivsak_arasi_manzara.webp",
+            "image_alt": "Köyümüzden Görünüm",
+            "image_position": "left",
+            "bullets": [
+              "Önemli bilgi maddesi 1",
+              "Önemli bilgi maddesi 2"
+            ],
+            "cta_label": "",
+            "cta_href": ""
+          }
+        }
+      ],
+      "updated_at": "2026-11-26T15:05:18.316Z",
+      "updated_by": "yönetmenbgc",
+      "revisions": [
+        {
+          "id": "rev-1795705518321-4v6v",
+          "saved_at": "2026-11-26T15:01:25.365Z",
+          "saved_by": "yönetmenbgc",
+          "title": "misafirhane",
+          "seo_title": "misafirhane | Büyük Akören Köyü Derneği",
+          "blocks": [
+            {
+              "id": "blk-1795705285358-tqbc",
+              "type": "hero",
+              "visible": true,
+              "order": 1,
+              "data": {
+                "badge": "Sivas • Yıldızeli • Büyükakören",
+                "title": "Sayfa Başlığı",
+                "subtitle": "Kısa tanıtım ve açıklama metni.",
+                "image_url": "/images/katalog/04-kirsal-yasam-tarim/07_geminbeli_manzara.webp",
+                "image_alt": "Büyükakören Köyü Manzarası",
+                "primary_label": "Detaylı İncele",
+                "primary_href": "/koyumuz",
+                "secondary_label": "İletişim",
+                "secondary_href": "/iletisim"
+              }
+            },
+            {
+              "id": "blk-1795705285358-1v52",
+              "type": "rich_text",
+              "visible": true,
+              "order": 2,
+              "data": {
+                "eyebrow": "Bilgilendirme",
+                "title": "Yeni Bölüm Başlığı",
+                "content": "## Alt Başlık\n\nBuraya dilediğiniz açıklamayı, duyuru metnini veya bilgiyi yazabilirsiniz.",
+                "source_note": ""
+              }
+            }
+          ]
         }
       ]
     }
