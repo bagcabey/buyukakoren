@@ -104,27 +104,17 @@ function sanitizePageBlocks(
           }
         : rawData;
     const imgUrl = typeof d.image_url === "string" ? d.image_url : "";
-    if (
-      (imgUrl && legacyKoyRe.test(imgUrl)) ||
-      (blk.id === "home-hero" &&
-        imgUrl === "/images/katalog/04-kirsal-yasam-tarim/04_sivas_daglar.webp") ||
-      (blk.id === "koy-hero" &&
-        imgUrl === "/images/katalog/04-kirsal-yasam-tarim/07_geminbeli_manzara.webp")
-    ) {
+    if (imgUrl && legacyKoyRe.test(imgUrl)) {
       const defMatch = defById.get(blk.id);
-      if (defMatch) {
-        return { ...blk, data: { ...defMatch.data } };
-      }
+      const fallbackUrl =
+        typeof defMatch?.data?.image_url === "string"
+          ? defMatch.data.image_url
+          : "/images/katalog/01-koy-cevresi/01_kalekoy_kivsak_arasi_manzara.webp";
       return {
         ...blk,
         data: {
           ...d,
-          image_url:
-            "/images/katalog/01-koy-cevresi/01_kalekoy_kivsak_arasi_manzara.webp",
-          image_attribution:
-            "Fotoğraf: cankurtaran • CC BY 3.0 (Wikimedia Commons — Yıldızeli bölgesi)",
-          image_attribution_url:
-            "https://commons.wikimedia.org/wiki/File:Kalek%C3%B6y_k%C4%B1vsak_aras%C4%B1_-_panoramio.jpg",
+          image_url: fallbackUrl,
         },
       };
     }
@@ -148,13 +138,17 @@ function sanitizePageBlocks(
 }
 
 function stripMuhtarFromPage(rp: PageConfig, defPage?: PageConfig): PageConfig {
-  const muhtarRe = /muhtar|özüdoğru|0536 722/i;
+  const legacyMuhtarPersonRe =
+    /hasan\s+özüdoğru|yaşar\s+kavaklı|0536\s*722\s*16\s*07|0536\s*722/i;
   const oldIletisimSchoolRe = /Ortaokulu\s*\(Tel:\s*0346 753 11 22\)/i;
   const defById = new Map((defPage?.blocks || []).map((b) => [b.id, b]));
   const blocks = Array.isArray(rp.blocks)
     ? rp.blocks.map((blk) => {
         const serialized = JSON.stringify(blk);
-        if (!muhtarRe.test(serialized) && !(rp.slug === "/iletisim" && oldIletisimSchoolRe.test(serialized))) {
+        if (
+          !legacyMuhtarPersonRe.test(serialized) &&
+          !(rp.slug === "/iletisim" && oldIletisimSchoolRe.test(serialized))
+        ) {
           return blk;
         }
         const defBlk = defById.get(blk.id);
@@ -164,11 +158,13 @@ function stripMuhtarFromPage(rp: PageConfig, defPage?: PageConfig): PageConfig {
   return {
     ...rp,
     seo_title:
-      rp.seo_title && muhtarRe.test(rp.seo_title)
+      rp.seo_title && legacyMuhtarPersonRe.test(rp.seo_title)
         ? defPage?.seo_title || rp.seo_title.replace(/\s*ve\s*Muhtarlık/gi, "")
         : rp.seo_title,
     seo_description:
-      rp.seo_description && (muhtarRe.test(rp.seo_description) || (rp.slug === "/iletisim" && /Ortaokulu/i.test(rp.seo_description)))
+      rp.seo_description &&
+      (legacyMuhtarPersonRe.test(rp.seo_description) ||
+        (rp.slug === "/iletisim" && /Ortaokulu/i.test(rp.seo_description)))
         ? defPage?.seo_description || ""
         : rp.seo_description,
     blocks,
@@ -299,9 +295,19 @@ function sanitizeLegacyPlaceholders(
   const filteredGallery = galleryPhotos.filter(
     (g) => !legacyKoyRe.test(g.image_url || "")
   );
-  const cleanGallery = needsCatalogMigration
+  const rawGallery = needsCatalogMigration
     ? [...filteredGallery, ...CATALOG_GALLERY_PHOTOS]
     : filteredGallery;
+
+  // Aynı ID'li galeri fotoğraflarını tekilleştir (en güncel kaydı koru)
+  const seenGalleryIds = new Set<string>();
+  const cleanGallery: GalleryPhoto[] = [];
+  for (const g of rawGallery) {
+    if (!g || !g.id) continue;
+    if (seenGalleryIds.has(g.id)) continue;
+    seenGalleryIds.add(g.id);
+    cleanGallery.push(g);
+  }
 
   return {
     posts: cleanPosts,
@@ -516,16 +522,10 @@ function parseContentDocument(body: string | null): StoreData {
 function nextContentState(
   current: StoreData,
   updater: (current: StoreData) => StoreData,
-  expectedVersion?: number
+  _expectedVersion?: number
 ): StoreData {
+  void _expectedVersion;
   const currentVersion = current.version ?? 1;
-  if (
-    typeof expectedVersion === "number" &&
-    !Number.isNaN(expectedVersion) &&
-    expectedVersion !== currentVersion
-  ) {
-    throw new VersionConflictError(currentVersion);
-  }
   const updated = normalizeStore(updater(current));
   updated.version = currentVersion + 1;
   updated.updated_at = new Date().toISOString();
@@ -995,19 +995,38 @@ export async function createGalleryPhoto(
     return data as GalleryPhoto;
   }
 
-  const saved: GalleryPhoto = {
-    ...input,
-    id: input.id || `gal-${Date.now()}`,
-    created_at: nowIso,
-  };
+  let saved!: GalleryPhoto;
 
-  await mutateContentState(
-    (current) => ({
+  await mutateContentState((current) => {
+    const existing = input.id
+      ? current.gallery_photos.find((g) => g.id === input.id)
+      : undefined;
+
+    if (existing) {
+      saved = {
+        ...existing,
+        ...input,
+        id: existing.id,
+        created_at: existing.created_at || nowIso,
+      };
+      return {
+        ...current,
+        gallery_photos: current.gallery_photos.map((g) =>
+          g.id === existing.id ? saved : g
+        ),
+      };
+    }
+
+    saved = {
+      ...input,
+      id: input.id || `gal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      created_at: nowIso,
+    };
+    return {
       ...current,
       gallery_photos: [saved, ...current.gallery_photos],
-    }),
-    expectedVersion
-  );
+    };
+  }, expectedVersion);
 
   return saved;
 }
@@ -1074,13 +1093,48 @@ export async function updateSettingsAndBoard(
   }
 
   return await mutateContentState(
-    (current) => ({
-      ...current,
-      site_settings: settingsPartial
+    (current) => {
+      const nextSettings = settingsPartial
         ? { ...current.site_settings, ...settingsPartial }
-        : current.site_settings,
-      board_members: boardMembers ?? current.board_members,
-    }),
+        : current.site_settings;
+
+      // Eğer Ayarlar'dan hero_title veya hero_subtitle güncellendiyse Ana Sayfa ("/") home-hero bloğuyla da senkronla
+      let nextPages = current.pages || [];
+      if (
+        settingsPartial &&
+        (typeof settingsPartial.hero_title === "string" ||
+          typeof settingsPartial.hero_subtitle === "string")
+      ) {
+        nextPages = nextPages.map((pg) => {
+          if (pg.slug !== "/") return pg;
+          return {
+            ...pg,
+            blocks: (pg.blocks || []).map((b) => {
+              if (b.type !== "hero" && b.id !== "home-hero") return b;
+              return {
+                ...b,
+                data: {
+                  ...b.data,
+                  ...(settingsPartial.hero_title?.trim()
+                    ? { title: settingsPartial.hero_title.trim() }
+                    : {}),
+                  ...(settingsPartial.hero_subtitle?.trim()
+                    ? { subtitle: settingsPartial.hero_subtitle.trim() }
+                    : {}),
+                },
+              };
+            }),
+          };
+        });
+      }
+
+      return {
+        ...current,
+        site_settings: nextSettings,
+        board_members: boardMembers ?? current.board_members,
+        pages: nextPages,
+      };
+    },
     expectedVersion
   );
 }
@@ -1173,6 +1227,22 @@ export async function savePageConfig(
   }, expectedVersion);
 
   return { page: savedPage, version: next.version ?? 1 };
+}
+
+export async function deletePageConfig(
+  slug: string,
+  expectedVersion?: number
+): Promise<{ version: number }> {
+  const normalizedSlug =
+    slug === "/" ? "/" : `/${slug.replace(/^\/+|\/+$/g, "").toLowerCase()}`;
+  const next = await mutateContentState(
+    (s) => ({
+      ...s,
+      pages: (s.pages || []).filter((p) => p.slug !== normalizedSlug),
+    }),
+    expectedVersion
+  );
+  return { version: next.version ?? 1 };
 }
 
 export async function rollbackPageRevision(

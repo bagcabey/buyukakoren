@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     // 2. Çok hızlı bot gönderimi koruması
     if (typeof body.formRenderedAt === "number") {
       const elapsed = Date.now() - body.formRenderedAt;
-      if (elapsed >= 0 && elapsed < 1500) {
+      if (elapsed >= 0 && elapsed < 400) {
         return NextResponse.json(
           { error: "Lütfen formu göndermeden önce birkaç saniye bekleyin." },
           { status: 400, headers: NO_STORE_HEADERS }
@@ -139,7 +139,17 @@ export async function POST(req: Request) {
       ip_hash: ipHash,
     });
 
+    await appendAuditLog({
+      username: senderName,
+      role: "system",
+      action: "message.create",
+      target: created.id,
+      detail: subject,
+      ip_hash: ipHash,
+    });
+
     revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
     return NextResponse.json(
       { message: created },
       { status: 201, headers: NO_STORE_HEADERS }
@@ -159,15 +169,18 @@ export async function PATCH(req: Request) {
 
   const { searchParams } = new URL(req.url);
   let id = searchParams.get("id");
-  let isRead = true;
+  const isReadParam = searchParams.get("is_read");
+  let isRead = isReadParam !== null ? isReadParam !== "false" && isReadParam !== "0" : true;
 
-  if (!id) {
-    const body = (await req.json().catch(() => ({}))) as {
-      id?: string;
-      is_read?: boolean;
-    };
-    id = body.id || null;
-    if (typeof body.is_read === "boolean") isRead = body.is_read;
+  const body = (await req.json().catch(() => ({}))) as {
+    id?: string;
+    is_read?: boolean;
+  };
+  if (!id && body.id) {
+    id = body.id;
+  }
+  if (typeof body.is_read === "boolean") {
+    isRead = body.is_read;
   }
 
   if (!id) {
@@ -181,12 +194,13 @@ export async function PATCH(req: Request) {
   await appendAuditLog({
     username: auth.session.sub,
     role: auth.session.role,
-    action: "message.mark_read",
+    action: isRead ? "message.mark_read" : "message.mark_unread",
     target: id,
   });
 
   revalidatePath("/admin");
-  return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
+  revalidatePath("/yonetmenbgc");
+  return NextResponse.json({ ok: true, id, is_read: isRead }, { headers: NO_STORE_HEADERS });
 }
 
 export async function DELETE(req: Request) {
@@ -211,5 +225,6 @@ export async function DELETE(req: Request) {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/yonetmenbgc");
   return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
 }

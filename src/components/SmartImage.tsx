@@ -3,6 +3,14 @@ import Image from "next/image";
 export function isOptimizableImageSrc(src: string): boolean {
   const clean = (src || "").trim();
   if (!clean) return false;
+  if (
+    clean.startsWith("/api/media/") ||
+    clean.startsWith("/uploads/") ||
+    clean.startsWith("data:") ||
+    clean.startsWith("blob:")
+  ) {
+    return false;
+  }
   if (clean.startsWith("/") && !clean.startsWith("//")) return true;
   try {
     const parsed = new URL(clean);
@@ -40,9 +48,17 @@ export function SmartImage({
   className = "",
 }: SmartImageProps) {
   if (!isOptimizableImageSrc(src)) {
+    const fallbackClass = fill
+      ? `absolute inset-0 h-full w-full ${className}`.trim()
+      : className;
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={alt} loading={priority ? "eager" : "lazy"} className={className} />
+      <img
+        src={src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        className={fallbackClass}
+      />
     );
   }
 

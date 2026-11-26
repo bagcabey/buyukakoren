@@ -23,7 +23,7 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://upload.wikimedia.org",
+      "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://upload.wikimedia.org https:",
       "frame-src 'self' https://www.openstreetmap.org https://www.google.com",
       "connect-src 'self' https://*.public.blob.vercel-storage.com",
       "frame-ancestors 'none'",

@@ -5,7 +5,7 @@ import { PageBlocksRenderer } from "@/components/PageBlocksRenderer";
 import { buildPageMetadata } from "@/lib/seo";
 import { getAllStoreData, getPageBySlug } from "@/lib/store";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,

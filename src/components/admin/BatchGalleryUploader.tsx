@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Image as ImageIcon,
   Loader2,
+  RotateCcw,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -33,7 +33,6 @@ export function BatchGalleryUploader({
   year,
   author,
   license,
-  expectedVersion,
   onUploadComplete,
   notify,
 }: BatchGalleryUploaderProps) {
@@ -45,12 +44,103 @@ export function BatchGalleryUploader({
   const queueRef = useRef<QueuedFile[]>([]);
   queueRef.current = queue;
 
-  // Clean up object URLs on unmount only to avoid premature revocation during uploads
   useEffect(() => {
     return () => {
       queueRef.current.forEach((q) => URL.revokeObjectURL(q.previewUrl));
     };
   }, []);
+
+  async function processItemsImmediately(itemsToProcess: QueuedFile[]) {
+    if (itemsToProcess.length === 0) return;
+
+    setIsProcessing(true);
+    let successCounter = 0;
+
+    for (const item of itemsToProcess) {
+      setQueue((prev) =>
+        prev.map((q) => (q.id === item.id ? { ...q, status: "uploading", errorMsg: undefined } : q))
+      );
+
+      try {
+        const cleanTitle =
+          item.file.name
+            .replace(/\.[^/.]+$/, "")
+            .replace(/[_-]+/g, " ")
+            .split(" ")
+            .filter(Boolean)
+            .map(
+              (w) =>
+                w.charAt(0).toLocaleUpperCase("tr-TR") +
+                w.slice(1).toLocaleLowerCase("tr-TR")
+            )
+            .join(" ") || "Köy Fotoğrafı";
+
+        const fd = new FormData();
+        fd.append("file", item.file);
+        fd.append("addToGallery", "1");
+        fd.append("title", cleanTitle);
+        fd.append("album", album || "Köyümüzden Kareler");
+        fd.append("year", year || "2026");
+        if (author) fd.append("author", author);
+        if (license) fd.append("license", license);
+
+        const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+        const upJson = (await upRes.json().catch(() => ({}))) as {
+          url?: string;
+          photo?: unknown;
+          error?: string;
+        };
+        if (!upRes.ok || !upJson.url) {
+          throw new Error(upJson.error || "Görsel sunucuya yüklenemedi.");
+        }
+        const uploadedUrl = upJson.url;
+
+        // If backend didn't auto-create gallery record yet, create it
+        if (!upJson.photo) {
+          const galRes = await fetch("/api/gallery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: cleanTitle,
+              album: album || "Köyümüzden Kareler",
+              image_url: uploadedUrl,
+              image_alt: cleanTitle,
+              taken_year: year || "2026",
+              attribution_author: author || "",
+              attribution_license: license || "",
+            }),
+          });
+
+          if (!galRes.ok) {
+            const errJson = (await galRes.json().catch(() => ({}))) as { error?: string };
+            throw new Error(errJson.error || "Galeri kaydı oluşturulamadı.");
+          }
+        }
+
+        successCounter += 1;
+        setUploadedCount((prev) => prev + 1);
+
+        setQueue((prev) =>
+          prev.map((q) =>
+            q.id === item.id ? { ...q, status: "success" } : q
+          )
+        );
+      } catch (err: unknown) {
+        const errorMsg = err instanceof Error ? err.message : "Yükleme hatası";
+        setQueue((prev) =>
+          prev.map((q) =>
+            q.id === item.id ? { ...q, status: "error", errorMsg } : q
+          )
+        );
+      }
+    }
+
+    setIsProcessing(false);
+    if (successCounter > 0) {
+      await onUploadComplete();
+      notify(`${successCounter} fotoğraf otomatik olarak yüklendi ve "${album}" albümüne kaydedildi!`);
+    }
+  }
 
   function handleAddFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -69,6 +159,8 @@ export function BatchGalleryUploader({
 
     if (newItems.length > 0) {
       setQueue((prev) => [...prev, ...newItems]);
+      // Start uploading immediately in 1 step!
+      void processItemsImmediately(newItems);
     }
   }
 
@@ -93,121 +185,48 @@ export function BatchGalleryUploader({
       completed.forEach((c) => URL.revokeObjectURL(c.previewUrl));
       return remaining;
     });
+    setUploadedCount(0);
   }
 
   async function handleStartBatchUpload() {
-    const pendingItems = queue.filter(
-      (item) => item.status === "idle" || item.status === "error"
-    );
-    if (pendingItems.length === 0) {
-      notify("Yüklenecek bekleyen fotoğraf yok.", true);
-      return;
-    }
-
-    setIsProcessing(true);
-    setUploadedCount(0);
-    let successCounter = 0;
-
-    for (const item of pendingItems) {
-      // Mark current as uploading
-      setQueue((prev) =>
-        prev.map((q) => (q.id === item.id ? { ...q, status: "uploading" } : q))
-      );
-
-      try {
-        // Step 1: Upload to /api/upload
-        const fd = new FormData();
-        fd.append("file", item.file);
-        const upRes = await fetch("/api/upload", { method: "POST", body: fd });
-        if (!upRes.ok) {
-          throw new Error("Görsel sunucuya yüklenemedi.");
-        }
-        const upJson = (await upRes.json()) as { url: string };
-        const uploadedUrl = upJson.url;
-
-        // Auto clean file title from filename: e.g. "koy-okulu-2026.jpg" -> "Köy Okulu 2026"
-        const cleanTitle = item.file.name
-          .replace(/\.[^/.]+$/, "")
-          .replace(/[_-]+/g, " ")
-          .split(" ")
-          .filter(Boolean)
-          .map(
-            (w) =>
-              w.charAt(0).toLocaleUpperCase("tr-TR") +
-              w.slice(1).toLocaleLowerCase("tr-TR")
-          )
-          .join(" ");
-
-        // Step 2: Create Gallery record in /api/gallery
-        // For appending new gallery photos in batch, omit expected_version to avoid VersionConflictError (409) on photos 2+
-        const galRes = await fetch("/api/gallery", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: cleanTitle,
-            album: album || "Köyümüzden Kareler",
-            image_url: uploadedUrl,
-            image_alt: cleanTitle,
-            taken_year: year || "2026",
-            attribution_author: author || "",
-            attribution_license: license || "",
-          }),
-        });
-
-        if (!galRes.ok) {
-          throw new Error("Galeri kaydı oluşturulamadı.");
-        }
-
-        successCounter += 1;
-        setUploadedCount(successCounter);
-
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.id === item.id ? { ...q, status: "success" } : q
-          )
-        );
-      } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : "Yükleme hatası";
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.id === item.id ? { ...q, status: "error", errorMsg } : q
-          )
-        );
-      }
-    }
-
-    setIsProcessing(false);
-    if (successCounter > 0) {
-      await onUploadComplete();
-      notify(`${successCounter} fotoğraf başarıyla albüme eklendi.`);
-    }
+    const pending = queue.filter((q) => q.status === "error" || q.status === "idle");
+    if (pending.length === 0) return;
+    await processItemsImmediately(pending);
   }
 
-  const idleCount = queue.filter(
-    (q) => q.status === "idle" || q.status === "error"
+  async function retryFailed() {
+    await handleStartBatchUpload();
+  }
+
+  const failedCount = queue.filter(
+    (q) => q.status === "error" || q.status === "idle"
   ).length;
   const completedCount = queue.filter((q) => q.status === "success").length;
   const totalCount = queue.length;
-  const progressPercent = totalCount > 0 ? Math.round((uploadedCount / totalCount) * 100) : 0;
+  const progressPercent =
+    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   return (
     <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-4 sm:p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#191919]">
-            Çoklu Fotoğraf Yükleme (Toplu Galeri / Batch Upload)
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 uppercase">
+            Tek Adımda Otomatik Yükleme
+          </span>
+          <h3 className="mt-1 text-sm font-semibold text-[#191919]">
+            Hızlı Fotoğraf Yükleyici ({album})
           </h3>
           <p className="text-xs text-[#666560]">
-            Birden fazla fotoğrafı tek seferde seçip seçili &quot;{album}&quot; albümüne yükleyin
+            Fotoğrafları seçtiğiniz anda otomatik olarak yüklenir ve anında sitede yayınlanır (ikinci kez kaydetmeye gerek yoktur).
           </p>
         </div>
         {completedCount > 0 && (
           <button
             type="button"
             onClick={clearCompleted}
-            className="text-xs text-[#666560] hover:text-[#191919] underline"
+            className="shrink-0 text-xs font-medium text-[#666560] hover:text-[#191919] underline"
           >
-            Yüklenenleri Temizle ({completedCount})
+            Listeyi Temizle ({completedCount})
           </button>
         )}
       </div>
@@ -223,18 +242,24 @@ export function BatchGalleryUploader({
         onClick={() => fileInputRef.current?.click()}
         className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all ${
           isDragging
-            ? "border-[#191919] bg-stone-100"
+            ? "border-[#b5091a] bg-red-50/50"
             : "border-[#d8d7d1] bg-white hover:border-[#191919] hover:bg-[#faf9f7]"
         }`}
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f4f3ef] text-[#191919]">
-          <Upload className="h-6 w-6 text-[#191919]" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#b5091a] text-white shadow-sm">
+          {isProcessing ? (
+            <Loader2 className="h-6 w-6 animate-spin" />
+          ) : (
+            <Upload className="h-6 w-6" />
+          )}
         </div>
-        <p className="mt-2 text-xs font-semibold text-[#191919]">
-          Fotoğrafları buraya sürükleyip bırakın veya seçmek için tıklayın
+        <p className="mt-2.5 text-xs font-bold text-[#191919] sm:text-sm">
+          {isProcessing
+            ? "Fotoğraflar yükleniyor ve galeriye kaydediliyor..."
+            : "Fotoğrafları Seçmek İçin Tıklayın veya Buraya Sürükleyin"}
         </p>
         <p className="mt-1 text-[11px] text-[#666560]">
-          PNG, JPG, WebP veya GIF • Birden fazla dosya seçimi desteklenir
+          Tek veya çoklu fotoğraf seçebilirsiniz • Seçilen fotoğraflar otomatik olarak &quot;{album}&quot; albümüne eklenir
         </p>
         <input
           ref={fileInputRef}
@@ -254,34 +279,20 @@ export function BatchGalleryUploader({
         <div className="mt-4 space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-[#191919]">
-              Seçilen Dosyalar ({queue.length})
+              Yükleme Durumu ({completedCount} / {queue.length} Tamamlandı)
             </span>
-            <span className="text-[#666560]">
-              {completedCount} tamamlandı, {idleCount} bekliyor
-            </span>
+            <span className="font-mono text-[#666560]">%{progressPercent}</span>
           </div>
 
-          {/* Progress Bar (during batch) */}
-          {isProcessing && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-[#191919] font-medium flex items-center gap-1.5">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Fotoğraflar yükleniyor ({uploadedCount} / {totalCount})...
-                </span>
-                <span className="font-mono text-[#666560]">%{progressPercent}</span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6e5e0]">
-                <div
-                  className="h-full bg-[#191919] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-          )}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6e5e0]">
+            <div
+              className="h-full bg-emerald-600 transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
 
           {/* Queue Item Cards */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 max-h-[340px] overflow-y-auto p-1">
+          <div className="grid max-h-[340px] grid-cols-2 gap-2.5 overflow-y-auto p-1 sm:grid-cols-3">
             {queue.map((item) => (
               <div
                 key={item.id}
@@ -294,18 +305,23 @@ export function BatchGalleryUploader({
                     className="h-full w-full object-cover"
                   />
                   {item.status === "uploading" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-white">
                       <Loader2 className="h-5 w-5 animate-spin" />
+                      <span className="mt-1 text-[10px] font-medium">Yükleniyor...</span>
                     </div>
                   )}
                   {item.status === "success" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-emerald-900/60 text-white">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-900/60 text-white">
                       <CheckCircle2 className="h-6 w-6 text-white" />
+                      <span className="mt-0.5 text-[10px] font-semibold">Yayında</span>
                     </div>
                   )}
                   {item.status === "error" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-red-900/60 text-white">
-                      <AlertCircle className="h-6 w-6 text-white" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-900/75 p-1 text-center text-white">
+                      <AlertCircle className="h-5 w-5 text-white" />
+                      <span className="mt-0.5 line-clamp-2 text-[9px]">
+                        {item.errorMsg || "Hata"}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -316,15 +332,22 @@ export function BatchGalleryUploader({
                       {item.file.name}
                     </p>
                     <p className="text-[10px] text-[#666560]">
-                      {(item.file.size / 1024).toFixed(0)} KB
+                      {(item.file.size / 1024).toFixed(0)} KB •{" "}
+                      {item.status === "success"
+                        ? "Kaydedildi"
+                        : item.status === "uploading"
+                        ? "Yükleniyor"
+                        : item.status === "error"
+                        ? "Başarısız"
+                        : "Bekliyor"}
                     </p>
                   </div>
-                  {item.status === "idle" && (
+                  {item.status !== "uploading" && (
                     <button
                       type="button"
                       onClick={() => handleRemoveFromQueue(item.id)}
-                      className="rounded p-1 text-red-500 hover:bg-red-50"
-                      title="Kaldır"
+                      className="rounded p-1 text-[#666560] hover:bg-stone-100 hover:text-red-600"
+                      title="Listeden Kaldır"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -334,25 +357,14 @@ export function BatchGalleryUploader({
             ))}
           </div>
 
-          {/* Action Button */}
-          {idleCount > 0 && (
+          {failedCount > 0 && !isProcessing && (
             <button
               type="button"
-              disabled={isProcessing}
-              onClick={handleStartBatchUpload}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#191919] py-2.5 text-xs font-semibold text-white transition hover:bg-[#333333] disabled:opacity-50"
+              onClick={retryFailed}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#191919] py-2.5 text-xs font-semibold text-white transition hover:bg-[#333333]"
             >
-              {isProcessing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Yükleniyor... ({uploadedCount} / {totalCount})
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4" />
-                  {idleCount} Fotoğrafı Yükle ve &quot;{album}&quot; Albümüne Kaydet
-                </>
-              )}
+              <RotateCcw className="h-4 w-4" />
+              Başarısız Olan {failedCount} Fotoğrafı Tekrar Dene
             </button>
           )}
         </div>

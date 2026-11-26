@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Image as ImageIcon, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  Image as ImageIcon,
+  Loader2,
+  Plus,
+  Search,
+  Upload,
+  X,
+} from "lucide-react";
 import { GalleryPhoto } from "@/lib/types";
 
 interface GalleryImagePickerModalProps {
@@ -10,6 +18,8 @@ interface GalleryImagePickerModalProps {
   onSelect: (photo: GalleryPhoto) => void;
   photos: GalleryPhoto[];
   selectedImageUrl?: string;
+  onPhotoUploaded?: () => Promise<void> | void;
+  defaultAlbum?: string;
 }
 
 export function GalleryImagePickerModal({
@@ -18,27 +28,32 @@ export function GalleryImagePickerModal({
   onSelect,
   photos,
   selectedImageUrl,
+  onPhotoUploaded,
+  defaultAlbum = "Köyümüzden Kareler",
 }: GalleryImagePickerModalProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAlbum, setSelectedAlbum] = useState("Tümü");
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Reset search when modal opens
   useEffect(() => {
     if (isOpen) {
       setSearchTerm("");
+      setUploadError(null);
     }
   }, [isOpen]);
 
-  // Handle ESC key to close modal
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape" && isOpen && !isUploading) {
         onClose();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isUploading, onClose]);
 
   const albums = useMemo(() => {
     const set = new Set<string>();
@@ -62,6 +77,94 @@ export function GalleryImagePickerModal({
     });
   }, [photos, searchTerm, selectedAlbum]);
 
+  async function handleDirectFileUpload(file: File | null | undefined) {
+    if (!file) return;
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      const cleanTitle =
+        file.name
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[_-]+/g, " ")
+          .split(" ")
+          .filter(Boolean)
+          .map(
+            (w) =>
+              w.charAt(0).toLocaleUpperCase("tr-TR") +
+              w.slice(1).toLocaleLowerCase("tr-TR")
+          )
+          .join(" ") || "Yeni Yüklenen Görsel";
+
+      const targetAlbum =
+        selectedAlbum !== "Tümü" ? selectedAlbum : defaultAlbum;
+
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("addToGallery", "1");
+      fd.append("title", cleanTitle);
+      fd.append("album", targetAlbum);
+      fd.append("year", String(new Date().getFullYear()));
+
+      const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+      const upJson = (await upRes.json().catch(() => ({}))) as {
+        url?: string;
+        photo?: GalleryPhoto;
+        error?: string;
+      };
+      if (!upRes.ok || !upJson.url) {
+        throw new Error(upJson.error || "Fotoğraf sunucuya yüklenemedi.");
+      }
+
+      let createdPhoto: GalleryPhoto = upJson.photo || {
+        id: `up-${Date.now()}`,
+        title: cleanTitle,
+        album: targetAlbum,
+        image_url: upJson.url,
+        image_alt: cleanTitle,
+        taken_year: String(new Date().getFullYear()),
+        created_at: new Date().toISOString(),
+      };
+
+      // Fallback if upload didn't return photo object directly
+      if (!upJson.photo) {
+        const galRes = await fetch("/api/gallery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: cleanTitle,
+            album: targetAlbum,
+            image_url: upJson.url,
+            image_alt: cleanTitle,
+            taken_year: String(new Date().getFullYear()),
+          }),
+        });
+        if (galRes.ok) {
+          const galJson = (await galRes.json().catch(() => ({}))) as {
+            photo?: GalleryPhoto;
+          };
+          if (galJson.photo) {
+            createdPhoto = galJson.photo;
+          }
+        }
+      }
+
+      if (onPhotoUploaded) {
+        await onPhotoUploaded();
+      }
+
+      onSelect(createdPhoto);
+      onClose();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Görsel yüklenirken hata oluştu."
+      );
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   if (!isOpen) return null;
 
   return (
@@ -69,7 +172,9 @@ export function GalleryImagePickerModal({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
+        onClick={() => {
+          if (!isUploading) onClose();
+        }}
       />
 
       {/* Modal Dialog */}
@@ -82,26 +187,91 @@ export function GalleryImagePickerModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-[#e6e5e0] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#f4f3ef] text-[#191919]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#b5091a]/10 text-[#b5091a]">
               <ImageIcon className="h-5 w-5" />
             </div>
             <div>
               <h2 id="gallery-picker-title" className="text-base font-bold text-[#191919]">
-                Galeriden Görsel Seç
+                Fotoğraf Yükle veya Galeriden Seç
               </h2>
               <p className="text-xs text-[#666560]">
-                Mevcut albümlerden {photos.length} adet fotoğraf listeleniyor
+                Bilgisayarınızdan/telefonunuzdan tek tıkla yeni fotoğraf yükleyin veya mevcut {photos.length} fotoğraftan seçin
               </p>
             </div>
           </div>
           <button
             type="button"
+            disabled={isUploading}
             onClick={onClose}
             className="rounded-lg border border-[#e6e5e0] p-1.5 text-[#666560] transition hover:bg-[#f4f3ef] hover:text-[#191919]"
             title="Kapat"
           >
             <X className="h-5 w-5" />
           </button>
+        </div>
+
+        {/* Direct 1-Click Upload Dropzone Banner */}
+        <div className="border-b border-[#e6e5e0] bg-gradient-to-r from-[#fff8f8] via-white to-[#fbfbfa] px-5 py-3.5">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) void handleDirectFileUpload(f);
+            }}
+            onClick={() => {
+              if (!isUploading) fileInputRef.current?.click();
+            }}
+            className={`flex cursor-pointer flex-col items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition sm:flex-row ${
+              isDragging
+                ? "border-[#b5091a] bg-red-50/60"
+                : "border-[#d8d3c8] bg-white hover:border-[#191919] hover:bg-[#faf9f7]"
+            }`}
+          >
+            <div className="flex items-center gap-3 text-left">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b5091a] text-white shadow-xs">
+                {isUploading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Upload className="h-5 w-5" />
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#191919] sm:text-sm">
+                  {isUploading
+                    ? "Fotoğraf yükleniyor ve sayfaya yerleştiriliyor..."
+                    : "+ Bilgisayardan veya Telefondan Yeni Fotoğraf Yükle (Tek Tıkla)"}
+                </p>
+                <p className="text-[11px] text-[#666560]">
+                  Seçtiğiniz fotoğraf otomatik olarak yüklenir, galeriye kaydedilir ve anında bu alana uygulanır.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#191919] px-3.5 py-2 text-xs font-semibold text-white shadow-xs">
+              <Plus className="h-3.5 w-3.5" />
+              {isUploading ? "Yükleniyor..." : "Dosya Seç & Uygula"}
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleDirectFileUpload(f);
+              }}
+            />
+          </div>
+          {uploadError && (
+            <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
+              {uploadError}
+            </p>
+          )}
         </div>
 
         {/* Filter & Search Bar */}
@@ -159,7 +329,7 @@ export function GalleryImagePickerModal({
                 Eşleşen fotoğraf bulunamadı
               </p>
               <p className="mt-1 text-xs text-[#666560]">
-                Farklı bir arama terimi deneyin veya albüm filtresini değiştirin.
+                Yukarıdaki &quot;Yeni Fotoğraf Yükle&quot; alanına tıklayarak bilgisayarınızdan yeni görsel yükleyebilirsiniz.
               </p>
             </div>
           ) : (
@@ -175,7 +345,7 @@ export function GalleryImagePickerModal({
                     }}
                     className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition-all hover:shadow-md ${
                       isSelected
-                        ? "border-[#191919] ring-2 ring-[#191919]"
+                        ? "border-[#b5091a] ring-2 ring-[#b5091a]"
                         : "border-[#e6e5e0] bg-[#fbfbfa] hover:border-[#191919]"
                     }`}
                   >
@@ -188,7 +358,7 @@ export function GalleryImagePickerModal({
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                       {isSelected && (
-                        <div className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#191919] text-white shadow-md">
+                        <div className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#b5091a] text-white shadow-md">
                           <Check className="h-3.5 w-3.5" />
                         </div>
                       )}
@@ -213,7 +383,7 @@ export function GalleryImagePickerModal({
                         type="button"
                         className={`mt-2 w-full rounded-md py-1 text-center text-[11px] font-medium transition ${
                           isSelected
-                            ? "bg-[#191919] text-white"
+                            ? "bg-[#b5091a] text-white"
                             : "border border-[#e6e5e0] bg-white text-[#191919] group-hover:bg-[#191919] group-hover:text-white"
                         }`}
                       >
@@ -230,10 +400,11 @@ export function GalleryImagePickerModal({
         {/* Modal Footer */}
         <div className="flex items-center justify-between border-t border-[#e6e5e0] bg-[#fbfbfa] px-5 py-3">
           <p className="text-xs text-[#666560]">
-            Bir fotoğrafa tıklayarak anında kapak görseli yapabilirsiniz.
+            Bir fotoğrafa tıklayarak veya yeni dosya yükleyerek anında uygulayabilirsiniz.
           </p>
           <button
             type="button"
+            disabled={isUploading}
             onClick={onClose}
             className="rounded-lg border border-[#e6e5e0] bg-white px-4 py-1.5 text-xs font-medium text-[#191919] hover:bg-[#f4f3ef]"
           >

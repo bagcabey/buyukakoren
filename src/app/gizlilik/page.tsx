@@ -3,7 +3,7 @@ import { LegalPageShell } from "@/components/LegalPageShell";
 import { buildPageMetadata } from "@/lib/seo";
 import { getPageBySlug } from "@/lib/store";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getPageBySlug("/gizlilik", false);

@@ -18,7 +18,7 @@ import { renderSafeRichText, sanitizeSafeUrl } from "@/lib/sanitize";
 import { buildNewsArticleJsonLd, buildPageMetadata } from "@/lib/seo";
 import { getAllStoreData, getPostBySlugWithRedirect } from "@/lib/store";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,

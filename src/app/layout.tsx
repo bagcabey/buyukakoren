@@ -47,12 +47,16 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const BUILTIN_EDITABLE_SLUGS = new Set([
   "/",
   "/koyumuz",
   "/dernek",
+  "/duyurular",
+  "/faaliyetler",
+  "/taziye",
+  "/galeri",
   "/bagis",
   "/iletisim",
   "/kvkk",

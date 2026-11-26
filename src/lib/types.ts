@@ -154,6 +154,8 @@ export type PageBlockType =
   | "timeline"
   | "gallery_preview"
   | "latest_posts"
+  | "condolence_list"
+  | "custom_tabs"
   | "cta"
   | "faq"
   | "contact_card"
@@ -161,11 +163,24 @@ export type PageBlockType =
   | "iban_card"
   | "board_members";
 
+export interface PageBlockStyle {
+  fontFamily?: "sans" | "serif" | "mono";
+  titleSize?: "sm" | "md" | "lg" | "xl";
+  bodySize?: "sm" | "md" | "lg";
+  textAlign?: "left" | "center" | "right";
+  textColor?: string;
+  backgroundColor?: string;
+  accentColor?: string;
+  padding?: "compact" | "normal" | "spacious";
+  borderRadius?: "none" | "md" | "2xl";
+}
+
 export interface PageBlock {
   id: string;
   type: PageBlockType;
   visible: boolean;
   order: number;
+  style?: PageBlockStyle;
   data: Record<string, unknown>;
 }
 

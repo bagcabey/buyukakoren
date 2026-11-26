@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated, requireAdminAuth } from "@/lib/auth";
 import { appendAuditLog } from "@/lib/security-store";
 import {
+  deletePageConfig,
   getPageBySlug,
   getPages,
   getStoreVersion,
@@ -79,7 +80,7 @@ export async function PUT(req: Request) {
             .toLowerCase()
             .replace(/[^a-z0-9/-]+/g, "-")}`;
 
-    const reservedPrefixes = ["/admin", "/yonetmenbgc", "/api", "/duyurular", "/faaliyetler", "/galeri", "/taziye"];
+    const reservedPrefixes = ["/admin", "/yonetmenbgc", "/api"];
     if (
       cleanSlug !== "/" &&
       reservedPrefixes.some((p) => cleanSlug === p || cleanSlug.startsWith(`${p}/`))
@@ -120,6 +121,8 @@ export async function PUT(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath(page.slug);
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
     revalidatePath("/sitemap.xml");
 
     return NextResponse.json({ page, version }, { headers: NO_STORE });
@@ -184,6 +187,8 @@ export async function PATCH(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath(page.slug);
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
 
     return NextResponse.json({ page, version }, { headers: NO_STORE });
   } catch (err) {
@@ -197,5 +202,68 @@ export async function PATCH(req: Request) {
       { error: "Sürüm geri yüklenemedi." },
       { status: 500 }
     );
+  }
+}
+
+const PROTECTED_CORE_SLUGS = new Set([
+  "/",
+  "/koyumuz",
+  "/dernek",
+  "/duyurular",
+  "/faaliyetler",
+  "/taziye",
+  "/galeri",
+  "/bagis",
+  "/iletisim",
+  "/kvkk",
+  "/gizlilik",
+  "/kullanim-kosullari",
+  "/kunye",
+]);
+
+export async function DELETE(req: Request) {
+  const auth = await requireAdminAuth(["yonetici"]);
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const { searchParams } = new URL(req.url);
+  const rawSlug = searchParams.get("slug");
+  const verParam = searchParams.get("version");
+  if (!rawSlug) {
+    return NextResponse.json({ error: "Sayfa adresi (slug) gerekli." }, { status: 400 });
+  }
+
+  const normalized =
+    rawSlug.trim() === "/"
+      ? "/"
+      : `/${rawSlug.trim().replace(/^\/+|\/+$/g, "").toLowerCase()}`;
+
+  if (PROTECTED_CORE_SLUGS.has(normalized)) {
+    return NextResponse.json(
+      { error: "Ana sistem sayfaları silinemez; içeriğini düzenleyebilirsiniz." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const { version } = await deletePageConfig(
+      normalized,
+      verParam ? Number(verParam) : undefined
+    );
+
+    await appendAuditLog({
+      username: auth.session.sub,
+      role: auth.session.role,
+      action: "page.delete",
+      target: normalized,
+    });
+
+    revalidatePath("/", "layout");
+    revalidatePath(normalized);
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
+
+    return NextResponse.json({ ok: true, version }, { headers: NO_STORE });
+  } catch {
+    return NextResponse.json({ error: "Sayfa silinemedi." }, { status: 500 });
   }
 }

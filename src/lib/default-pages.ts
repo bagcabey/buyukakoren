@@ -811,5 +811,145 @@ export function buildDefaultPages(): PageConfig[] {
         },
       ],
     },
+    {
+      slug: "/duyurular",
+      title: "Duyurular & Haberler",
+      seo_title: "Duyuru ve Haberler | Büyük Akören Köyü Derneği",
+      seo_description:
+        "Büyükakören Köyü ve derneğimizden en güncel haberler, resmî açıklamalar, toplantı kararları ve çevre duyuruları.",
+      status: "published",
+      show_in_menu: true,
+      menu_order: 2,
+      menu_label: "Duyuru & Haberler",
+      updated_at: now,
+      revisions: [],
+      blocks: [
+        {
+          id: "duyurular-hero",
+          type: "hero",
+          visible: true,
+          order: 1,
+          data: {
+            badge: "Dernek Bülteni • Resmî Duyurular",
+            title: "Duyurular, Haberler ve Açıklamalar",
+            subtitle:
+              "Büyükakören (Büyük Akören) Köyü ve derneğimizle ilgili tüm güncel gelişmeler, resmî açıklamalar ve duyurular.",
+          },
+        },
+      ],
+    },
+    {
+      slug: "/faaliyetler",
+      title: "Faaliyet Raporları",
+      seo_title: "Faaliyet Raporları ve Projeler | Büyük Akören Köyü",
+      seo_description:
+        "900 çam fidanı dikimi, köy mezarlığı imece temizliği, Sivas tarih-kültür gezisi ve köyümüz yararına tamamlanan faaliyet raporları.",
+      status: "published",
+      show_in_menu: true,
+      menu_order: 3,
+      menu_label: "Faaliyetler",
+      updated_at: now,
+      revisions: [],
+      blocks: [
+        {
+          id: "faaliyetler-hero",
+          type: "hero",
+          visible: true,
+          order: 1,
+          data: {
+            badge: "Şeffaflık & Hesap Verebilirlik",
+            title: "Faaliyet Raporları ve Köy Çalışmaları",
+            subtitle:
+              "Derneğimizin Büyükakören köyümüzde hayata geçirdiği projeler, devam eden çalışmalar ve planlanan faaliyetlerin güncel raporları.",
+          },
+        },
+      ],
+    },
+    {
+      slug: "/taziye",
+      title: "Taziye & Vefat İlanları",
+      seo_title: "Taziye ve Vefat İlanları | Büyükakören Köyü",
+      seo_description:
+        "Büyükakören Köyü sakinleri ve hemşehrilerimizin vefat duyuruları, cenaze vakitleri ve taziye mesajları.",
+      status: "published",
+      show_in_menu: true,
+      menu_order: 4,
+      menu_label: "Taziye",
+      updated_at: now,
+      revisions: [],
+      blocks: [
+        {
+          id: "taziye-hero",
+          type: "hero",
+          visible: true,
+          order: 1,
+          data: {
+            badge: "Taziye & Başsağlığı Duyuruları",
+            title: "Taziye Alanı",
+            subtitle:
+              "Köyümüzden ve gurbetteki hemşehrilerimizden vefat haberleri, cenaze vakitleri ve taziye duyuruları.",
+          },
+        },
+        {
+          id: "taziye-cta",
+          type: "cta",
+          visible: true,
+          order: 2,
+          data: {
+            theme: "light",
+            eyebrow: "Taziye Bildirimi",
+            title: "Yeni Taziye Bildirimi İletmek İster misiniz?",
+            description:
+              "Vefat ve cenaze vakti duyurularını portalda yayımlatmak için İletişim sayfasından derneğimize hızlıca bilgi ulaştırabilirsiniz.",
+            primary_label: "Taziye Bildirimi İlet",
+            primary_href: "/iletisim",
+          },
+        },
+      ],
+    },
+    {
+      slug: "/galeri",
+      title: "Fotoğraf Galerisi",
+      seo_title: "Fotoğraf Galerisi | Büyük Akören, Yıldızeli ve Sivas",
+      seo_description:
+        "Büyükakören Köyü çevresi, Yıldızeli yaylaları, Sivas tarih-kültür mirası ve kırsal tarım yaşamından lisanslı fotoğraf arşivi.",
+      status: "published",
+      show_in_menu: true,
+      menu_order: 7,
+      menu_label: "Galeri",
+      updated_at: now,
+      revisions: [],
+      blocks: [
+        {
+          id: "galeri-hero",
+          type: "hero",
+          visible: true,
+          order: 1,
+          data: {
+            badge: "Görsel Arşiv",
+            title: "Fotoğraf Galerisi",
+            subtitle:
+              "Yıldızeli bölgesi, Sivas tarih-kültür durakları, kırsal yaşam ve millî mirasımızdan açık lisanslı görseller. Büyütmek ve yazar/lisans bilgisini incelemek için fotoğraflara tıklayabilirsiniz.",
+            primary_label: "Köyümüzden Fotoğraf Gönderin",
+            primary_href: "/iletisim",
+          },
+        },
+        {
+          id: "galeri-cta",
+          type: "cta",
+          visible: true,
+          order: 2,
+          data: {
+            theme: "light",
+            eyebrow: "Köy Arşivi Katkısı",
+            title: "Köyümüzden Fotoğraf Gönderin",
+            description:
+              "Doğrudan Büyükakören köyümüze ait eski veya yeni fotoğraflarınızı (yazar/çekim yılı notuyla) paylaşarak arşivimizi zenginleştirebilirsiniz.",
+            primary_label: "Fotoğraf İletmek İçin Yazın",
+            primary_href: "/iletisim",
+          },
+        },
+      ],
+    },
   ];
 }

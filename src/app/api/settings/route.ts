@@ -83,6 +83,8 @@ export async function PUT(req: Request) {
     revalidatePath("/dernek");
     revalidatePath("/iletisim");
     revalidatePath("/koyumuz");
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
 
     return NextResponse.json(
       {

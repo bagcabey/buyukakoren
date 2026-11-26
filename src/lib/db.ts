@@ -66,7 +66,14 @@ async function ensureSchema(): Promise<void> {
            body text NOT NULL
          );
          CREATE INDEX IF NOT EXISTS contact_messages_created_idx
-           ON contact_messages (created_at DESC);`
+           ON contact_messages (created_at DESC);
+         CREATE TABLE IF NOT EXISTS media_files (
+           id text PRIMARY KEY,
+           mime text NOT NULL,
+           data bytea NOT NULL,
+           filename text,
+           created_at timestamptz NOT NULL DEFAULT now()
+         );`
       )
       .then(() => undefined)
       .catch((err) => {
@@ -152,4 +159,32 @@ export async function upsertMessageBody(
 
 export async function deleteMessageRow(id: string): Promise<void> {
   await query("DELETE FROM contact_messages WHERE id = $1", [id]);
+}
+
+export async function saveMediaFile(
+  id: string,
+  mime: string,
+  data: Buffer,
+  filename?: string
+): Promise<void> {
+  await query(
+    `INSERT INTO media_files (id, mime, data, filename, created_at)
+     VALUES ($1, $2, $3, $4, now())
+     ON CONFLICT (id) DO UPDATE SET
+       mime = EXCLUDED.mime,
+       data = EXCLUDED.data,
+       filename = EXCLUDED.filename`,
+    [id, mime, data, filename || id]
+  );
+}
+
+export async function readMediaFile(
+  id: string
+): Promise<{ mime: string; data: Buffer; filename: string | null } | null> {
+  const res = await query<{
+    mime: string;
+    data: Buffer;
+    filename: string | null;
+  }>("SELECT mime, data, filename FROM media_files WHERE id = $1", [id]);
+  return res.rows[0] ?? null;
 }

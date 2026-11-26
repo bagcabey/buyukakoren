@@ -18,7 +18,7 @@ export async function GET() {
     getStoreVersion(),
   ]);
   return NextResponse.json(
-    { gallery_photos: data.gallery_photos },
+    { gallery_photos: data.gallery_photos, version },
     {
       headers: {
         "Cache-Control": "no-store",
@@ -84,7 +84,10 @@ export async function POST(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath("/galeri");
-    return NextResponse.json({ photo: created });
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
+    const version = await getStoreVersion();
+    return NextResponse.json({ photo: created, version });
   } catch (err) {
     if (err instanceof VersionConflictError) {
       return NextResponse.json(
@@ -122,7 +125,10 @@ export async function DELETE(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath("/galeri");
-    return NextResponse.json({ ok: true });
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
+    const version = await getStoreVersion();
+    return NextResponse.json({ ok: true, version });
   } catch (err) {
     if (err instanceof VersionConflictError) {
       return NextResponse.json(

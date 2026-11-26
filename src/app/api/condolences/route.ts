@@ -14,9 +14,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const wantAll = searchParams.get("all") === "1";
+  const referer = req.headers.get("referer") || "";
+  const isFromAdmin =
+    referer.includes("/admin") || referer.includes("/yonetmenbgc");
+  const explicitAll = searchParams.get("all") === "1";
 
-  if (wantAll) {
+  if (explicitAll) {
     const authed = await isAdminAuthenticated();
     if (!authed) {
       return NextResponse.json(
@@ -29,7 +32,23 @@ export async function GET(req: Request) {
       getStoreVersion(),
     ]);
     return NextResponse.json(
-      { condolences: data.condolences },
+      { condolences: data.condolences, version },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Store-Version": String(version),
+        },
+      }
+    );
+  }
+
+  if (isFromAdmin && (await isAdminAuthenticated())) {
+    const [data, version] = await Promise.all([
+      getAllStoreData(true),
+      getStoreVersion(),
+    ]);
+    return NextResponse.json(
+      { condolences: data.condolences, version },
       {
         headers: {
           "Cache-Control": "no-store",
@@ -44,7 +63,7 @@ export async function GET(req: Request) {
     getStoreVersion(),
   ]);
   return NextResponse.json(
-    { condolences: data.condolences },
+    { condolences: data.condolences, version },
     {
       headers: {
         "Cache-Control": "no-store",
@@ -117,7 +136,10 @@ export async function POST(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath("/taziye");
-    return NextResponse.json({ condolence: created });
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
+    const version = await getStoreVersion();
+    return NextResponse.json({ condolence: created, version });
   } catch (err) {
     if (err instanceof VersionConflictError) {
       return NextResponse.json(
@@ -155,7 +177,10 @@ export async function DELETE(req: Request) {
 
     revalidatePath("/", "layout");
     revalidatePath("/taziye");
-    return NextResponse.json({ ok: true });
+    revalidatePath("/admin");
+    revalidatePath("/yonetmenbgc");
+    const version = await getStoreVersion();
+    return NextResponse.json({ ok: true, version });
   } catch (err) {
     if (err instanceof VersionConflictError) {
       return NextResponse.json(

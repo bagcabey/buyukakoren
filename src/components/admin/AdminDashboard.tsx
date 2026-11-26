@@ -192,6 +192,7 @@ export function AdminDashboard({
     initialData.version ?? 1
   );
   const [tab, setTab] = useState<TabKey>("posts");
+  const [targetPageSlug, setTargetPageSlug] = useState<string>("/");
   const [mobileFormOpen, setMobileFormOpen] = useState<{
     posts: boolean;
     condolences: boolean;
@@ -201,6 +202,12 @@ export function AdminDashboard({
     null
   );
   const [refreshingMessages, setRefreshingMessages] = useState(false);
+
+  function openVisualPageEditor(slug: string) {
+    setTargetPageSlug(slug);
+    setTab("pages");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function notify(msg: string, err = false) {
     setToast({ msg, err });
@@ -249,8 +256,8 @@ export function AdminDashboard({
 
   async function refreshAll() {
     const [pRes, cRes, gRes, sRes, mRes, pgRes] = await Promise.all([
-      fetch("/api/posts", { cache: "no-store" }),
-      fetch("/api/condolences", { cache: "no-store" }),
+      fetch("/api/posts?all=1", { cache: "no-store" }),
+      fetch("/api/condolences?all=1", { cache: "no-store" }),
       fetch("/api/gallery", { cache: "no-store" }),
       fetch("/api/settings", { cache: "no-store" }),
       fetch("/api/contact", { cache: "no-store" }),
@@ -303,15 +310,28 @@ export function AdminDashboard({
     router.refresh();
   }
 
-  async function uploadFile(file: File): Promise<string | null> {
+  async function uploadFile(
+    file: File,
+    opts?: { addToGallery?: boolean; title?: string; album?: string; year?: string }
+  ): Promise<string | null> {
     const fd = new FormData();
     fd.append("file", file);
+    if (opts?.addToGallery) {
+      fd.append("addToGallery", "1");
+      if (opts.title) fd.append("title", opts.title);
+      if (opts.album) fd.append("album", opts.album);
+      if (opts.year) fd.append("year", opts.year);
+    }
     const res = await fetch("/api/upload", { method: "POST", body: fd });
     if (!res.ok) {
-      notify("Dosya yüklenemedi.", true);
+      const errJ = (await res.json().catch(() => ({}))) as { error?: string };
+      notify(errJ.error || "Dosya yüklenemedi.", true);
       return null;
     }
-    const j = (await res.json()) as { url: string };
+    const j = (await res.json()) as { url: string; photo?: GalleryPhoto };
+    if (j.photo) {
+      await refreshAll();
+    }
     notify("Dosya başarıyla yüklendi.");
     return j.url;
   }
@@ -599,7 +619,11 @@ export function AdminDashboard({
     const res = await fetch("/api/condolences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...c, is_published: !c.is_published }),
+      body: JSON.stringify({
+        ...c,
+        is_published: !c.is_published,
+        expected_version: storeVersion,
+      }),
     });
     if (res.ok) {
       await refreshAll();
@@ -828,27 +852,61 @@ export function AdminDashboard({
   }
 
   // --- MESSAGES ---
-  const [msgFilter, setMsgFilter] = useState<"all" | "unread">("all");
+  const [msgFilter, setMsgFilter] = useState<"all" | "unread" | "read">("all");
+  const [msgSearch, setMsgSearch] = useState("");
 
   async function handleMarkRead(id: string) {
-    await fetch(`/api/contact?id=${id}`, { method: "PATCH" });
-    await refreshAll();
+    await fetch(`/api/contact?id=${encodeURIComponent(id)}&is_read=true`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, is_read: true }),
+    });
+    await refreshMessages();
     notify("Mesaj okundu olarak işaretlendi.");
+  }
+
+  async function handleToggleRead(m: ContactMessage) {
+    if (!m.is_read) {
+      await handleMarkRead(m.id);
+      return;
+    }
+    const nextRead = !m.is_read;
+    await fetch(
+      `/api/contact?id=${encodeURIComponent(m.id)}&is_read=${nextRead}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: m.id, is_read: nextRead }),
+      }
+    );
+    await refreshMessages();
+    notify("Mesaj okunmadı olarak işaretlendi.");
   }
 
   async function handleDeleteMessage(id: string) {
     if (!confirm("Bu mesajı silmek istediğinize emin misiniz?")) return;
-    await fetch(`/api/contact?id=${id}`, { method: "DELETE" });
-    await refreshAll();
+    await fetch(`/api/contact?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    await refreshMessages();
     notify("Mesaj silindi.");
   }
 
   const unreadCount = data.contact_messages.filter((m) => !m.is_read).length;
+  const readCount = data.contact_messages.length - unreadCount;
   const publishedPostsCount = data.posts.filter((p) => p.is_published).length;
-  const filteredMessages =
-    msgFilter === "unread"
-      ? data.contact_messages.filter((m) => !m.is_read)
-      : data.contact_messages;
+  const filteredMessages = data.contact_messages.filter((m) => {
+    if (msgFilter === "unread" && m.is_read) return false;
+    if (msgFilter === "read" && !m.is_read) return false;
+    if (!msgSearch.trim()) return true;
+    const q = msgSearch.toLowerCase();
+    return (
+      m.sender_name.toLowerCase().includes(q) ||
+      (m.sender_phone || "").toLowerCase().includes(q) ||
+      m.subject.toLowerCase().includes(q) ||
+      m.message.toLowerCase().includes(q)
+    );
+  });
 
   const missingChecklist: string[] = [];
   if (
@@ -947,15 +1005,68 @@ export function AdminDashboard({
           type="button"
           onClick={() => {
             setTab("messages");
-            void refreshMessages();
+            void refreshMessages(true);
           }}
-          className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-4 text-left transition-colors hover:border-[#cfcec8]"
+          className={`rounded-xl border p-4 text-left transition-colors ${
+            unreadCount > 0
+              ? "border-[#b5091a] bg-red-50/70 ring-1 ring-[#b5091a]/30"
+              : "border-[#e6e5e0] bg-[#fbfbfa] hover:border-[#cfcec8]"
+          }`}
         >
-          <p className="text-xs text-[#666560]">Okunmamış Mesaj</p>
+          <p className="flex items-center justify-between text-xs font-medium text-[#666560]">
+            <span>Gelen Mesajlar</span>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-[#b5091a] px-2 py-0.5 text-[10px] font-bold text-white">
+                {unreadCount} Yeni
+              </span>
+            )}
+          </p>
           <p className="mt-1 text-2xl font-semibold text-[#191919]">
             {unreadCount}
+            <span className="ml-1.5 text-xs font-normal text-[#666560]">
+              okunmamış / {data.contact_messages.length} toplam
+            </span>
           </p>
         </button>
+      </div>
+
+      {/* Quick Visual Page Editor Launcher Bar */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dfd5] bg-gradient-to-r from-[#fff8f8] via-white to-[#fbfbfa] px-4 py-3 shadow-2xs">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#b5091a] text-white">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-[#191919] sm:text-sm">
+              Canlı Görsel Sayfa Düzenleyici (WordPress Modu)
+            </p>
+            <p className="text-[11px] text-[#666560]">
+              Sitedeki herhangi bir sayfayı canlı görünüm üzerinde tıklayarak düzenleyin, fotoğraf değiştirin veya yeni bölüm/sekme ekleyin:
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { slug: "/", label: "Ana Sayfa" },
+            { slug: "/koyumuz", label: "Köyümüz" },
+            { slug: "/dernek", label: "Derneğimiz" },
+            { slug: "/duyurular", label: "Duyurular" },
+            { slug: "/taziye", label: "Cenaze / Taziye" },
+            { slug: "/faaliyetler", label: "Faaliyetler" },
+            { slug: "/galeri", label: "Galeri" },
+            { slug: "/bagis", label: "Bağış" },
+            { slug: "/iletisim", label: "İletişim" },
+          ].map((pg) => (
+            <button
+              key={pg.slug}
+              type="button"
+              onClick={() => openVisualPageEditor(pg.slug)}
+              className="rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1 text-xs font-semibold text-[#191919] shadow-2xs transition hover:border-[#b5091a] hover:bg-[#b5091a] hover:text-white"
+            >
+              ✏️ {pg.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {toast && (
@@ -1050,14 +1161,36 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => setTab("pages")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-all active:scale-95 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all active:scale-95 ${
                 tab === "pages"
+                  ? "bg-[#b5091a] text-white shadow-sm ring-1 ring-[#b5091a]"
+                  : "border border-[#b5091a]/40 bg-red-50/50 text-[#b5091a] hover:border-[#b5091a] hover:bg-red-50"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Canlı Sayfa Düzenleyici
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("messages");
+                void refreshMessages(true);
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-all active:scale-95 ${
+                tab === "messages"
                   ? "bg-[#191919] text-white shadow-sm ring-1 ring-[#191919]"
+                  : unreadCount > 0
+                  ? "border border-[#b5091a] bg-red-50 text-[#b5091a] font-bold"
                   : "border border-[#e6e5e0] bg-[#fbfbfa] text-[#666560] hover:border-[#d0cfc9] hover:text-[#191919]"
               }`}
             >
-              <LayoutTemplate className="h-3.5 w-3.5" />
-              Sayfa Tasarımcısı ({(data.pages || []).length})
+              <Mail className="h-3.5 w-3.5" />
+              Gelen Mesajlar ({data.contact_messages.length})
+              {unreadCount > 0 && (
+                <span className="ml-0.5 rounded-full bg-[#b5091a] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {unreadCount} yeni
+                </span>
+              )}
             </button>
             {isManager && (
               <button
@@ -1089,21 +1222,6 @@ export function AdminDashboard({
             )}
             <button
               type="button"
-              onClick={() => {
-                setTab("messages");
-                void refreshMessages();
-              }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-all active:scale-95 ${
-                tab === "messages"
-                  ? "bg-[#191919] text-white shadow-sm ring-1 ring-[#191919]"
-                  : "border border-[#e6e5e0] bg-[#fbfbfa] text-[#666560] hover:border-[#d0cfc9] hover:text-[#191919]"
-              }`}
-            >
-              <Mail className="h-3.5 w-3.5" />
-              Gelen Mesajlar {unreadCount > 0 ? `(${unreadCount} yeni)` : ""}
-            </button>
-            <button
-              type="button"
               onClick={() => setTab("users")}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-all active:scale-95 ${
                 tab === "users"
@@ -1122,7 +1240,33 @@ export function AdminDashboard({
 
       {/* TAB 1: POSTS */}
       {tab === "posts" && (
-        <div className="mt-6 grid gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-8">
+        <div className="mt-6 space-y-5 sm:mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] px-4 py-3 text-xs">
+            <div className="flex items-center gap-2 text-[#44433f]">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#b5091a]" />
+              <span>
+                <strong>Duyurular & Faaliyetler Sayfa Tasarımı:</strong> Sayfanın üst başlığını değiştirmek veya sayfaya yeni özel sekme/bölüm eklemek için canlı düzenleyiciyi kullanabilirsiniz.
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => openVisualPageEditor("/duyurular")}
+                className="rounded-lg border border-[#b5091a] bg-white px-3 py-1.5 text-xs font-bold text-[#b5091a] hover:bg-[#b5091a] hover:text-white"
+              >
+                ✏️ Duyurular Sayfasını Canlı Düzenle & Bölüm Ekle →
+              </button>
+              <button
+                type="button"
+                onClick={() => openVisualPageEditor("/faaliyetler")}
+                className="rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]"
+              >
+                ✏️ Faaliyetler Sayfasını Düzenle →
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             <button
               type="button"
@@ -1341,6 +1485,7 @@ export function AdminDashboard({
                 }}
                 photos={data.gallery_photos}
                 selectedImageUrl={postImage}
+                onPhotoUploaded={refreshAll}
               />
               {postImage && (
                 <div className="mt-2 space-y-2">
@@ -1613,12 +1758,30 @@ export function AdminDashboard({
               ))
             )}
           </div>
+          </div>
         </div>
       )}
 
       {/* TAB 2: CONDOLENCES */}
       {tab === "condolences" && (
-        <div className="mt-6 grid gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-8">
+        <div className="mt-6 space-y-5 sm:mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] px-4 py-3 text-xs">
+            <div className="flex items-center gap-2 text-[#44433f]">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#b5091a]" />
+              <span>
+                <strong>Cenaze & Taziye Sayfası Tasarımı:</strong> Taziye sayfasına özel bilgilendirme kutusu, mezarlık haritası veya yeni sekme/bölüm eklemek için canlı düzenleyiciyi açın.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => openVisualPageEditor("/taziye")}
+              className="rounded-lg border border-[#b5091a] bg-white px-3 py-1.5 text-xs font-bold text-[#b5091a] hover:bg-[#b5091a] hover:text-white"
+            >
+              ✏️ Cenaze / Taziye Sayfasını Canlı Düzenle & Bölüm Ekle →
+            </button>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             <button
               type="button"
@@ -1988,6 +2151,7 @@ export function AdminDashboard({
               </div>
             ))}
           </div>
+          </div>
         </div>
       )}
 
@@ -2262,12 +2426,15 @@ export function AdminDashboard({
         <PageDesignerTab
           pages={data.pages || []}
           galleryPhotos={data.gallery_photos}
+          storeData={data}
           storeVersion={storeVersion}
+          initialSlug={targetPageSlug}
           onPagesUpdated={(nextPages, nextVer) => {
             setData((prev) => ({ ...prev, pages: nextPages }));
             if (typeof nextVer === "number") setStoreVersion(nextVer);
             router.refresh();
           }}
+          onRefreshAll={refreshAll}
           notify={notify}
           uploadFile={uploadFile}
         />
@@ -2308,38 +2475,21 @@ export function AdminDashboard({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#191919]">
-                  Ana Sayfa Başlığı
-                </label>
-                <input
-                  type="text"
-                  value={settingsForm.hero_title}
-                  onChange={(e) =>
-                    setSettingsForm({
-                      ...settingsForm,
-                      hero_title: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#191919]">
-                  Ana Sayfa Alt Açıklama
-                </label>
-                <textarea
-                  rows={2}
-                  value={settingsForm.hero_subtitle}
-                  onChange={(e) =>
-                    setSettingsForm({
-                      ...settingsForm,
-                      hero_subtitle: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-sm"
-                />
+              <div className="rounded-xl border border-[#b5091a]/30 bg-red-50/40 p-4">
+                <p className="text-xs font-bold text-[#191919]">
+                  Ana Sayfa Manşeti & Tasarımı
+                </p>
+                <p className="mt-1 text-xs text-[#666560]">
+                  Ana sayfanın başlığını, açıklamasını, fotoğrafını veya bölümlerini doğrudan canlı görsel düzenleyici üzerinden değiştirebilirsiniz.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openVisualPageEditor("/")}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#b5091a] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#991b1b]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ana Sayfayı Canlı Görsel Editörde Düzenle →
+                </button>
               </div>
 
               {/* Optional Association Phone */}
@@ -2763,18 +2913,26 @@ export function AdminDashboard({
       {/* TAB 5: MESSAGES */}
       {tab === "messages" && (
         <div className="mt-8 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#191919]">
-              İletişim Formundan Gelen Mesajlar
-            </h2>
-            <div className="flex gap-1.5">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#e6e5e0] bg-[#fbfbfa] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#b5091a] px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                İletişim Kutusu
+              </span>
+              <h2 className="mt-1 text-base font-bold text-[#191919] sm:text-lg">
+                Ziyaretçilerden Gelen Mesajlar ({data.contact_messages.length})
+              </h2>
+              <p className="text-xs text-[#666560]">
+                İletişim sayfasından gönderilen tüm mesajlar anında buraya düşer. Tek tıkla telefonla arayabilir veya WhatsApp üzerinden yanıtlayabilirsiniz.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setMsgFilter("all")}
-                className={`rounded-md px-3 py-1 text-xs font-medium ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                   msgFilter === "all"
                     ? "bg-[#191919] text-white"
-                    : "border border-[#e6e5e0] bg-white text-[#666560]"
+                    : "border border-[#e6e5e0] bg-white text-[#666560] hover:text-[#191919]"
                 }`}
               >
                 Tümü ({data.contact_messages.length})
@@ -2782,86 +2940,135 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setMsgFilter("unread")}
-                className={`rounded-md px-3 py-1 text-xs font-medium ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                   msgFilter === "unread"
-                    ? "bg-[#191919] text-white"
-                    : "border border-[#e6e5e0] bg-white text-[#666560]"
+                    ? "bg-[#b5091a] text-white"
+                    : "border border-[#e6e5e0] bg-white text-[#666560] hover:text-[#191919]"
                 }`}
               >
                 Okunmamış ({unreadCount})
               </button>
               <button
                 type="button"
+                onClick={() => setMsgFilter("read")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                  msgFilter === "read"
+                    ? "bg-[#191919] text-white"
+                    : "border border-[#e6e5e0] bg-white text-[#666560] hover:text-[#191919]"
+                }`}
+              >
+                Okunmuş ({readCount})
+              </button>
+              <button
+                type="button"
                 onClick={() => void refreshMessages(true)}
                 disabled={refreshingMessages}
-                className="inline-flex items-center gap-1 rounded-md border border-[#e6e5e0] bg-white px-3 py-1 text-xs font-medium text-[#191919] transition-colors hover:bg-[#f4f3ef] disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs font-bold text-[#191919] transition-colors hover:bg-[#f4f3ef] disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`h-3 w-3 ${refreshingMessages ? "animate-spin" : ""}`}
+                  className={`h-3.5 w-3.5 ${refreshingMessages ? "animate-spin" : ""}`}
                 />
-                Yenile
+                {refreshingMessages ? "Kontrol Ediliyor..." : "Şimdi Yenile"}
               </button>
             </div>
           </div>
 
+          <div className="relative">
+            <Search className="absolute top-2.5 left-3 h-4 w-4 text-[#666560]" />
+            <input
+              type="text"
+              value={msgSearch}
+              onChange={(e) => setMsgSearch(e.target.value)}
+              placeholder="Gönderen adı, telefon, konu veya mesaj içinde ara..."
+              className="w-full rounded-xl border border-[#e6e5e0] bg-white py-2 pr-3 pl-9 text-xs outline-none focus:border-[#191919] sm:text-sm"
+            />
+          </div>
+
           {filteredMessages.length === 0 ? (
-            <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-8 text-center text-sm text-[#666560]">
+            <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-10 text-center text-sm text-[#666560]">
               Bu görünümde mesaj bulunmamaktadır.
             </div>
           ) : (
-            filteredMessages.map((m) => (
-              <div
-                key={m.id}
-                className={`rounded-xl border p-5 ${
-                  m.is_read
-                    ? "border-[#e6e5e0] bg-white"
-                    : "border-[#191919] bg-[#fbfbfa]"
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#191919]">
-                        {m.sender_name}
-                      </span>
-                      {m.sender_phone && (
-                        <a
-                          href={`tel:${m.sender_phone}`}
-                          className="inline-flex items-center gap-1 rounded bg-[#f4f3ef] px-2 py-0.5 text-xs font-medium text-[#191919] hover:underline"
-                        >
-                          <Phone className="h-3 w-3" />
-                          {m.sender_phone}
-                        </a>
-                      )}
+            filteredMessages.map((m) => {
+              const cleanPhone = (m.sender_phone || "").replace(/[^+\d]/g, "");
+              const waPhone = cleanPhone.startsWith("0")
+                ? `90${cleanPhone.slice(1)}`
+                : cleanPhone.replace(/^\+/, "");
+              return (
+                <div
+                  key={m.id}
+                  className={`rounded-2xl border p-5 transition ${
+                    m.is_read
+                      ? "border-[#e6e5e0] bg-white"
+                      : "border-l-4 border-[#b5091a] bg-[#fffaf9] shadow-xs"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!m.is_read && (
+                          <span className="rounded-full bg-[#b5091a] px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+                            Yeni Mesaj
+                          </span>
+                        )}
+                        <span className="text-base font-bold text-[#191919]">
+                          {m.sender_name}
+                        </span>
+                        {m.sender_phone && (
+                          <>
+                            <a
+                              href={`tel:${cleanPhone}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1 text-xs font-semibold text-[#191919] hover:bg-[#f4f3ef]"
+                            >
+                              <Phone className="h-3 w-3 text-[#b5091a]" />
+                              {m.sender_phone} (Ara)
+                            </a>
+                            {waPhone.length >= 10 && (
+                              <a
+                                href={`https://wa.me/${waPhone}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                              >
+                                WhatsApp ile Yanıtla ↗
+                              </a>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs font-semibold text-[#666560]">
+                        Konu: <strong className="text-[#191919]">{m.subject}</strong> •{" "}
+                        {formatDateTR(m.created_at)}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs font-medium text-[#666560]">
-                      Konu: {m.subject} • {formatDateTR(m.created_at)}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    {!m.is_read && (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleMarkRead(m.id)}
-                        className="rounded-md border border-[#e6e5e0] bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f4f3ef]"
+                        onClick={() => void handleToggleRead(m)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          m.is_read
+                            ? "border-[#e6e5e0] bg-[#fbfbfa] text-[#666560] hover:text-[#191919]"
+                            : "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
+                        }`}
                       >
-                        Okundu İşaretle
+                        {m.is_read ? "Okunmadı İşaretle" : "✓ Okundu İşaretle"}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMessage(m.id)}
-                      className="rounded-md border border-[#e6e5e0] bg-white p-1.5 text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMessage(m.id)}
+                        className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                        title="Mesajı Sil"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-3.5 text-sm leading-relaxed whitespace-pre-wrap text-[#191919]">
+                    {m.message}
                   </div>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-[#191919]">
-                  {m.message}
-                </p>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

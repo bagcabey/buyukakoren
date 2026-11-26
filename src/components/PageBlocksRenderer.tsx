@@ -1,21 +1,44 @@
+"use client";
+
+import { useState } from "react";
 import { renderSafeRichText, sanitizeSafeUrl } from "@/lib/sanitize";
 import { ContactForm } from "./ContactForm";
 import { CopyIbanButton } from "./CopyIbanButton";
 import { GalleryLightbox } from "./GalleryLightbox";
 import { SmartImage } from "./SmartImage";
-import { formatDateTR, getCategoryLabel, isValidTurkishIban, STATUS_LABELS } from "@/lib/format";
+import { ShareButtons } from "./ShareButtons";
+import { condolenceShareTitle } from "@/lib/condolence";
+import {
+  formatDateTR,
+  getCategoryLabel,
+  isValidTurkishIban,
+  STATUS_LABELS,
+} from "@/lib/format";
 import { PageBlock, PageConfig, Post, StoreData } from "@/lib/types";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Calendar,
+  Camera,
   CheckCircle2,
+  Copy,
+  Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
+  HeartHandshake,
   Landmark,
+  Layers,
   Mail,
   MapPin,
+  MessageSquarePlus,
+  Palette,
   Phone,
+  Plus,
   ShieldCheck,
+  Trash2,
   Users,
 } from "lucide-react";
 
@@ -59,6 +82,46 @@ const HERO_THEMES: Record<string, HeroTheme> = {
     secondaryBtnClass:
       "border border-red-200 bg-white text-[#191919] hover:bg-red-50/60",
   },
+  "/duyurular": {
+    sectionPill: "Bölüm • Duyuru & Haberler",
+    pillClass: "bg-[#b5091a] text-white",
+    containerClass:
+      "border-red-200/80 border-l-4 border-l-[#b5091a] bg-gradient-to-r from-[#fdf5f5] via-white to-[#faf8f5]",
+    chipBorder: "border-red-200",
+    primaryBtnClass: "bg-[#b5091a] text-white hover:bg-[#991b1b]",
+    secondaryBtnClass:
+      "border border-red-200 bg-white text-[#191919] hover:bg-red-50",
+  },
+  "/taziye": {
+    sectionPill: "Bölüm • Taziye & Vefat İlanları",
+    pillClass: "bg-stone-800 text-white",
+    containerClass:
+      "border-stone-300/80 border-l-4 border-l-stone-700 bg-gradient-to-r from-stone-100/80 via-white to-[#faf9f7]",
+    chipBorder: "border-stone-300",
+    primaryBtnClass: "bg-stone-800 text-white hover:bg-stone-900",
+    secondaryBtnClass:
+      "border border-stone-300 bg-white text-stone-900 hover:bg-stone-100",
+  },
+  "/faaliyetler": {
+    sectionPill: "Bölüm • Faaliyet Raporları",
+    pillClass: "bg-indigo-700 text-white",
+    containerClass:
+      "border-indigo-200/80 border-l-4 border-l-indigo-700 bg-gradient-to-r from-indigo-50/70 via-white to-[#f8f9fc]",
+    chipBorder: "border-indigo-200",
+    primaryBtnClass: "bg-indigo-700 text-white hover:bg-indigo-800",
+    secondaryBtnClass:
+      "border border-indigo-200 bg-white text-indigo-950 hover:bg-indigo-50",
+  },
+  "/galeri": {
+    sectionPill: "Bölüm • Fotoğraf Galerisi",
+    pillClass: "bg-teal-800 text-white",
+    containerClass:
+      "border-teal-200/80 border-l-4 border-l-teal-700 bg-gradient-to-r from-teal-50/70 via-white to-[#f7fbfa]",
+    chipBorder: "border-teal-200",
+    primaryBtnClass: "bg-teal-800 text-white hover:bg-teal-900",
+    secondaryBtnClass:
+      "border border-teal-200 bg-white text-teal-950 hover:bg-teal-50",
+  },
   "/bagis": {
     sectionPill: "Bölüm • Bağış & Üyelik Aidatı",
     pillClass: "bg-amber-700 text-white",
@@ -96,10 +159,96 @@ function getHeroTheme(pageSlug: string, pageTitle: string): HeroTheme {
   );
 }
 
+export interface PageBlockVisualStyle {
+  fontFamily?: "sans" | "serif" | "mono";
+  titleSize?: "sm" | "md" | "lg" | "xl";
+  bodySize?: "sm" | "md" | "lg";
+  textAlign?: "left" | "center" | "right";
+  textColor?: string;
+  backgroundColor?: string;
+  accentColor?: string;
+  padding?: "compact" | "normal" | "spacious";
+  borderRadius?: "none" | "md" | "2xl";
+}
+
+export function extractBlockStyle(block: PageBlock): PageBlockVisualStyle {
+  const bAny = block as unknown as { style?: PageBlockVisualStyle };
+  const fromData =
+    block.data && typeof block.data._style === "object" && block.data._style !== null
+      ? (block.data._style as PageBlockVisualStyle)
+      : {};
+  return { ...(fromData || {}), ...(bAny.style || {}) };
+}
+
+function getFontClass(fontFamily?: string): string {
+  if (fontFamily === "serif") return "font-serif";
+  if (fontFamily === "mono") return "font-mono";
+  return "font-sans";
+}
+
+function getAlignClass(textAlign?: string): string {
+  if (textAlign === "center") return "text-center";
+  if (textAlign === "right") return "text-right";
+  return "text-left";
+}
+
+function getTitleSizeClass(size?: string, isHero = false): string {
+  if (size === "sm") return isHero ? "text-xl sm:text-2xl" : "text-lg sm:text-xl";
+  if (size === "lg") return isHero ? "text-3xl sm:text-5xl" : "text-2xl sm:text-3xl";
+  if (size === "xl") return isHero ? "text-4xl sm:text-6xl" : "text-3xl sm:text-4xl";
+  return isHero
+    ? "text-2xl sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]"
+    : "text-xl sm:text-2xl";
+}
+
+function getBodySizeClass(size?: string): string {
+  if (size === "sm") return "text-xs sm:text-sm";
+  if (size === "lg") return "text-base sm:text-lg";
+  return "text-sm sm:text-base";
+}
+
+export const BLOCK_TYPE_LABELS: Record<string, string> = {
+  hero: "Üst Manşet (Hero)",
+  rich_text: "Zengin Metin & Açıklama",
+  image: "Tekil Büyük Fotoğraf",
+  image_text: "Fotoğraf + Metin Yan Yana",
+  card_grid: "Fotoğraflı Kart Izgarası",
+  custom_tabs: "Özel Sekmeli Bilgi Alanı",
+  condolence_list: "Taziye & Vefat İlanları Alanı",
+  stats: "Rakamlar & İstatistik Şeridi",
+  timeline: "Tarihçe & Nüfus Çizelgesi",
+  gallery_preview: "Fotoğraf Galerisi Vitrini",
+  latest_posts: "Duyuru & Haber Listesi",
+  cta: "Çağrı Kutusu (CTA)",
+  faq: "Sıkça Sorulan Sorular (SSS)",
+  iban_card: "Dernek IBAN & Bağış Kartı",
+  board_members: "Yönetim Kurulu Listesi",
+  contact_card: "İletişim Bilgileri & Form",
+  map: "Konum Haritası",
+};
+
+export interface VisualEditorCallbacks {
+  selectedBlockId?: string | null;
+  onSelectBlock: (blockId: string, tab?: "content" | "style" | "settings") => void;
+  onMoveBlock: (index: number, dir: -1 | 1) => void;
+  onDuplicateBlock: (block: PageBlock) => void;
+  onDeleteBlock: (blockId: string) => void;
+  onToggleVisible: (blockId: string) => void;
+  onInsertBlockAt: (orderIndex: number) => void;
+  onOpenImagePicker: (
+    blockId: string,
+    fieldKey: string,
+    cardIndex?: number
+  ) => void;
+  onInlineTextChange: (blockId: string, fieldKey: string, nextValue: string) => void;
+}
+
 interface PageBlocksRendererProps {
   page: PageConfig;
   storeData: StoreData;
   isDonatePage?: boolean;
+  editable?: boolean;
+  editorCallbacks?: VisualEditorCallbacks;
 }
 
 function asString(val: unknown, fallback = ""): string {
@@ -124,28 +273,398 @@ export function PageBlocksRenderer({
   page,
   storeData,
   isDonatePage = false,
+  editable = false,
+  editorCallbacks,
 }: PageBlocksRendererProps) {
   const orderedBlocks = [...(page.blocks || [])]
-    .filter((b) => b.visible !== false)
+    .filter((b) => (editable ? true : b.visible !== false))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   const { site_settings: settings, board_members: boardMembers } = storeData;
 
   return (
-    <div className="space-y-12 sm:space-y-16">
-      {orderedBlocks.map((block) => (
-        <BlockSection
-          key={block.id}
-          block={block}
-          pageSlug={page.slug}
-          pageTitle={page.title}
-          storeData={storeData}
-          settings={settings}
-          boardMembers={boardMembers}
-          isDonatePage={isDonatePage}
-        />
-      ))}
+    <div className="space-y-10 sm:space-y-14">
+      {editable && editorCallbacks && orderedBlocks.length === 0 && (
+        <div className="rounded-2xl border-2 border-dashed border-[#d8d3c8] bg-[#fbfbfa] p-10 text-center">
+          <p className="text-sm font-semibold text-[#191919]">
+            Bu sayfada henüz bir bölüm bulunmuyor.
+          </p>
+          <p className="mt-1 text-xs text-[#666560]">
+            Aşağıdaki butona tıklayarak sayfanıza yeni bir başlık, fotoğraf, taziye alanı veya özel sekme ekleyebilirsiniz.
+          </p>
+          <button
+            type="button"
+            onClick={() => editorCallbacks.onInsertBlockAt(1)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#b5091a] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-[#991b1b]"
+          >
+            <Plus className="h-4 w-4" />
+            + İlk Bölümü / Sekmeyi Ekle
+          </button>
+        </div>
+      )}
+
+      {orderedBlocks.map((block, idx) => {
+        const isSelected =
+          editable && editorCallbacks?.selectedBlockId === block.id;
+        const isHidden = block.visible === false;
+        const bType = block.type as string;
+        const blockLabel = BLOCK_TYPE_LABELS[bType] || bType;
+        const hasPrimaryImage =
+          bType === "hero" || bType === "image" || bType === "image_text";
+
+        const renderedSection = (
+          <BlockSection
+            block={block}
+            pageSlug={page.slug}
+            pageTitle={page.title}
+            storeData={storeData}
+            settings={settings}
+            boardMembers={boardMembers}
+            isDonatePage={isDonatePage}
+            editable={editable}
+            editorCallbacks={editorCallbacks}
+          />
+        );
+
+        if (!editable || !editorCallbacks) {
+          return <div key={block.id}>{renderedSection}</div>;
+        }
+
+        return (
+          <div key={block.id} className="space-y-4">
+            {/* Inserter before first block */}
+            {idx === 0 && (
+              <div className="group/ins relative flex items-center justify-center py-1">
+                <div className="h-px w-full bg-[#e6e5e0] transition-colors group-hover/ins:bg-[#b5091a]/40" />
+                <button
+                  type="button"
+                  onClick={() => editorCallbacks.onInsertBlockAt(1)}
+                  className="absolute inline-flex items-center gap-1.5 rounded-full border border-[#d8d3c8] bg-white px-3.5 py-1 text-[11px] font-bold text-[#191919] shadow-xs transition hover:border-[#b5091a] hover:bg-[#b5091a] hover:text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  En Üste Yeni Bölüm / Sekme Ekle
+                </button>
+              </div>
+            )}
+
+            {/* Interactive WordPress / Elementor Wrapper */}
+            <div
+              onClick={(e) => {
+                // Prevent navigating links while inside visual canvas
+                const target = e.target as HTMLElement;
+                if (target.closest("a")) {
+                  e.preventDefault();
+                }
+                editorCallbacks.onSelectBlock(block.id);
+              }}
+              className={`group/blk relative cursor-pointer rounded-2xl transition-all ${
+                isSelected
+                  ? "ring-3 ring-[#b5091a] ring-offset-4 ring-offset-white"
+                  : "hover:ring-2 hover:ring-[#191919]/50 hover:ring-offset-2"
+              } ${isHidden ? "opacity-55 grayscale" : ""}`}
+            >
+              {/* Floating Top Elementor Action Bar */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`z-30 flex flex-wrap items-center justify-between gap-2 rounded-t-xl px-3 py-1.5 text-xs shadow-md transition-opacity ${
+                  isSelected
+                    ? "bg-[#b5091a] text-white opacity-100"
+                    : "bg-[#191919] text-white opacity-95 group-hover/blk:opacity-100"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-white/20 px-2 py-0.5 font-mono text-[10px] font-bold">
+                    #{idx + 1}
+                  </span>
+                  <span className="font-semibold">{blockLabel}</span>
+                  {isHidden && (
+                    <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-[#191919]">
+                      Gizli Bölüm
+                    </span>
+                  )}
+                </div>
+
+                {/* Quick Action Buttons */}
+                <div className="flex flex-wrap items-center gap-1">
+                  {hasPrimaryImage && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        editorCallbacks.onOpenImagePicker(block.id, "image_url")
+                      }
+                      className="inline-flex items-center gap-1 rounded bg-white px-2.5 py-1 text-[11px] font-bold text-[#191919] shadow-2xs hover:bg-stone-100"
+                      title="Fotoğrafı Değiştir / Yükle"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-[#b5091a]" />
+                      Fotoğrafı Değiştir
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editorCallbacks.onSelectBlock(block.id, "content")
+                    }
+                    className="inline-flex items-center gap-1 rounded bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                    title="Yazıyı ve İçeriği Düzenle"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Yazıyı Düzenle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editorCallbacks.onSelectBlock(block.id, "style")
+                    }
+                    className="inline-flex items-center gap-1 rounded bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                    title="Yazı Tipi, Boyut ve Renk Ayarları"
+                  >
+                    <Palette className="h-3.5 w-3.5" />
+                    Yazı Tipi & Renk
+                  </button>
+                  <span className="mx-0.5 h-3.5 w-px bg-white/25" />
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => editorCallbacks.onMoveBlock(idx, -1)}
+                    className="rounded bg-white/15 p-1 text-white hover:bg-white/25 disabled:opacity-35"
+                    title="Yukarı Taşı"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === orderedBlocks.length - 1}
+                    onClick={() => editorCallbacks.onMoveBlock(idx, 1)}
+                    className="rounded bg-white/15 p-1 text-white hover:bg-white/25 disabled:opacity-35"
+                    title="Aşağı Taşı"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => editorCallbacks.onDuplicateBlock(block)}
+                    className="rounded bg-white/15 p-1 text-white hover:bg-white/25"
+                    title="Bu Bölümü Kopyala (Çoğalt)"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => editorCallbacks.onToggleVisible(block.id)}
+                    className="rounded bg-white/15 p-1 text-white hover:bg-white/25"
+                    title={isHidden ? "Sitede Göster" : "Sitede Gizle"}
+                  >
+                    {isHidden ? (
+                      <EyeOff className="h-3.5 w-3.5 text-amber-300" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => editorCallbacks.onDeleteBlock(block.id)}
+                    className="rounded bg-white/15 p-1 text-red-200 hover:bg-red-950 hover:text-white"
+                    title="Bölümü Sil"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Actual Live Rendered Block */}
+              <div>{renderedSection}</div>
+            </div>
+
+            {/* WordPress Gutenberg Between-Section "+ Yeni Bölüm / Sekme Ekle" Divider */}
+            <div className="group/ins relative flex items-center justify-center py-2">
+              <div className="h-px w-full bg-[#e6e5e0] transition-colors group-hover/ins:bg-[#b5091a]/50" />
+              <button
+                type="button"
+                onClick={() => editorCallbacks.onInsertBlockAt(idx + 2)}
+                className="absolute inline-flex items-center gap-1.5 rounded-full border-2 border-[#b5091a]/30 bg-white px-4 py-1.5 text-xs font-bold text-[#b5091a] shadow-sm transition hover:scale-105 hover:border-[#b5091a] hover:bg-[#b5091a] hover:text-white"
+              >
+                <Plus className="h-4 w-4" />
+                + Buraya Yeni Bölüm / Sekme Ekle
+              </button>
+            </div>
+          </div>
+        );
+      })}
     </div>
+  );
+}
+
+function CustomTabsSection({
+  block,
+  style,
+  editable,
+  editorCallbacks,
+}: {
+  block: PageBlock;
+  style: PageBlockVisualStyle;
+  editable?: boolean;
+  editorCallbacks?: VisualEditorCallbacks;
+}) {
+  const d = block.data || {};
+  const eyebrow = asString(d.eyebrow);
+  const title = asString(d.title, "Özel Bilgi Sekmeleri");
+  const subtitle = asString(d.subtitle);
+  const tabs = asArray<{
+    id?: string;
+    label: string;
+    title?: string;
+    content?: string;
+    image_url?: string;
+    badge?: string;
+    cta_label?: string;
+    cta_href?: string;
+  }>(d.tabs);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const safeIndex = activeIndex < tabs.length ? activeIndex : 0;
+  const activeTab = tabs[safeIndex];
+
+  return (
+    <section
+      style={{
+        backgroundColor: style.backgroundColor || "#ffffff",
+        color: style.textColor || undefined,
+      }}
+      className={`rounded-2xl border border-[#e6e5e0] p-6 shadow-xs sm:p-8 ${getFontClass(
+        style.fontFamily
+      )} ${getAlignClass(style.textAlign)}`}
+    >
+      {(eyebrow || title || subtitle) && (
+        <div className="mb-6">
+          {eyebrow && (
+            <p
+              style={{ color: style.accentColor || undefined }}
+              className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+            >
+              {eyebrow}
+            </p>
+          )}
+          {title && (
+            <h2
+              style={{ color: style.textColor || undefined }}
+              className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                style.titleSize
+              )}`}
+            >
+              {title}
+            </h2>
+          )}
+          {subtitle && (
+            <p className="mt-1.5 text-sm text-[#666560]">{subtitle}</p>
+          )}
+        </div>
+      )}
+
+      {/* Tab Navigation Bar */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#e6e5e0] pb-3">
+        {tabs.map((t, i) => {
+          const isActive = i === safeIndex;
+          return (
+            <button
+              key={t.id || i}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveIndex(i);
+              }}
+              style={
+                isActive && style.accentColor
+                  ? { backgroundColor: style.accentColor, color: "#ffffff" }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+                isActive
+                  ? "bg-[#b5091a] text-white shadow-xs"
+                  : "border border-[#e6e5e0] bg-[#fbfbfa] text-[#44433f] hover:border-[#191919] hover:text-[#191919]"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {t.label || `Sekme ${i + 1}`}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Tab Content */}
+      {activeTab ? (
+        <div className="mt-6 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+          {activeTab.image_url && (
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#e6e5e0] bg-stone-100 lg:col-span-5">
+              <SmartImage
+                src={activeTab.image_url}
+                alt={activeTab.title || activeTab.label}
+                fill
+                sizes="(max-width: 1024px) 100vw, 440px"
+                className="object-cover"
+              />
+              {editable && editorCallbacks && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    editorCallbacks.onOpenImagePicker(
+                      block.id,
+                      "tab_image",
+                      safeIndex
+                    );
+                  }}
+                  className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-[#b5091a]"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Sekme Fotoğrafını Değiştir
+                </button>
+              )}
+            </div>
+          )}
+          <div
+            className={
+              activeTab.image_url ? "lg:col-span-7" : "lg:col-span-12"
+            }
+          >
+            {activeTab.badge && (
+              <span className="inline-block rounded-md bg-[#f4f3ef] px-2.5 py-1 text-xs font-semibold text-[#191919]">
+                {activeTab.badge}
+              </span>
+            )}
+            {activeTab.title && (
+              <h3 className="mt-2 text-lg font-bold text-[#191919] sm:text-xl">
+                {activeTab.title}
+              </h3>
+            )}
+            {activeTab.content && (
+              <div
+                className={`prose prose-stone mt-3 max-w-none leading-relaxed text-[#2e2d2a] [&_p]:mb-2 ${getBodySizeClass(
+                  style.bodySize
+                )}`}
+                dangerouslySetInnerHTML={{
+                  __html: renderSafeRichText(activeTab.content),
+                }}
+              />
+            )}
+            {activeTab.cta_label && activeTab.cta_href && (
+              <div className="mt-5">
+                <Link
+                  href={sanitizeSafeUrl(activeTab.cta_href) || "#"}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#191919] px-4 py-2 text-xs font-semibold text-white hover:bg-[#333333] sm:text-sm"
+                >
+                  {activeTab.cta_label}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-4 text-xs text-[#666560]">
+          Henüz sekme eklenmemiş. Sağdaki panelden yeni sekme ekleyebilirsiniz.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -157,6 +676,8 @@ function BlockSection({
   settings,
   boardMembers,
   isDonatePage,
+  editable = false,
+  editorCallbacks,
 }: {
   block: PageBlock;
   pageSlug: string;
@@ -165,10 +686,19 @@ function BlockSection({
   settings: StoreData["site_settings"];
   boardMembers: StoreData["board_members"];
   isDonatePage: boolean;
+  editable?: boolean;
+  editorCallbacks?: VisualEditorCallbacks;
 }) {
   const d = block.data || {};
+  const style = extractBlockStyle(block);
+  const customStyle: React.CSSProperties = {
+    backgroundColor: style.backgroundColor || undefined,
+    color: style.textColor || undefined,
+  };
+  const fontClass = getFontClass(style.fontFamily);
+  const alignClass = getAlignClass(style.textAlign);
 
-  switch (block.type) {
+  switch (block.type as string) {
     case "hero": {
       const badge = asString(d.badge);
       const title = asString(d.title);
@@ -196,11 +726,18 @@ function BlockSection({
 
       return (
         <section
-          className={`overflow-hidden rounded-2xl border p-5 shadow-xs sm:p-8 lg:p-10 ${theme.containerClass}`}
+          style={customStyle}
+          className={`overflow-hidden rounded-2xl border p-5 shadow-xs sm:p-8 lg:p-10 ${
+            style.backgroundColor ? "border-[#e6e5e0]" : theme.containerClass
+          } ${fontClass} ${alignClass}`}
         >
           <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={`flex flex-wrap items-center gap-2 ${
+                  style.textAlign === "center" ? "justify-center" : ""
+                }`}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/icon-48.png"
@@ -210,6 +747,11 @@ function BlockSection({
                   className="h-8 w-8 shrink-0 rounded-lg shadow-xs ring-1 ring-black/10"
                 />
                 <span
+                  style={
+                    style.accentColor
+                      ? { backgroundColor: style.accentColor, color: "#ffffff" }
+                      : undefined
+                  }
                   className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold tracking-wide uppercase ${theme.pillClass}`}
                 >
                   {theme.sectionPill}
@@ -224,17 +766,32 @@ function BlockSection({
                 )}
               </div>
 
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#191919] sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]">
+              <h1
+                style={{ color: style.textColor || undefined }}
+                className={`mt-4 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                  style.titleSize,
+                  true
+                )}`}
+              >
                 {title}
               </h1>
               {subtitle && (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#44433f] sm:text-base">
+                <p
+                  style={{ color: style.textColor || undefined }}
+                  className={`mt-3 max-w-2xl leading-relaxed text-[#44433f] ${getBodySizeClass(
+                    style.bodySize
+                  )} ${style.textAlign === "center" ? "mx-auto" : ""}`}
+                >
                   {subtitle}
                 </p>
               )}
 
               {quickChips.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div
+                  className={`mt-4 flex flex-wrap gap-2 ${
+                    style.textAlign === "center" ? "justify-center" : ""
+                  }`}
+                >
                   {quickChips.map((chip) => (
                     <span
                       key={chip}
@@ -247,13 +804,26 @@ function BlockSection({
               )}
 
               {(primaryLabel || secondaryLabel) && (
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {primaryLabel && primaryHref && (
-                    primaryHref.startsWith("http") ? (
+                <div
+                  className={`mt-6 flex flex-wrap gap-3 ${
+                    style.textAlign === "center" ? "justify-center" : ""
+                  }`}
+                >
+                  {primaryLabel &&
+                    primaryHref &&
+                    (primaryHref.startsWith("http") ? (
                       <a
                         href={primaryHref}
                         target="_blank"
                         rel="noopener noreferrer"
+                        style={
+                          style.accentColor
+                            ? {
+                                backgroundColor: style.accentColor,
+                                color: "#ffffff",
+                              }
+                            : undefined
+                        }
                         className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-2xs transition ${theme.primaryBtnClass}`}
                       >
                         {primaryLabel}
@@ -262,15 +832,23 @@ function BlockSection({
                     ) : (
                       <Link
                         href={primaryHref}
+                        style={
+                          style.accentColor
+                            ? {
+                                backgroundColor: style.accentColor,
+                                color: "#ffffff",
+                              }
+                            : undefined
+                        }
                         className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-2xs transition ${theme.primaryBtnClass}`}
                       >
                         {primaryLabel}
                         <ArrowRight className="h-4 w-4" />
                       </Link>
-                    )
-                  )}
-                  {secondaryLabel && secondaryHref && (
-                    secondaryHref.startsWith("http") ? (
+                    ))}
+                  {secondaryLabel &&
+                    secondaryHref &&
+                    (secondaryHref.startsWith("http") ? (
                       <a
                         href={secondaryHref}
                         target="_blank"
@@ -286,8 +864,7 @@ function BlockSection({
                       >
                         {secondaryLabel}
                       </Link>
-                    )
-                  )}
+                    ))}
                 </div>
               )}
             </div>
@@ -295,7 +872,7 @@ function BlockSection({
             <div className="lg:col-span-5">
               {imageUrl ? (
                 <figure
-                  className={`overflow-hidden rounded-xl border bg-white p-1.5 shadow-sm ${theme.chipBorder}`}
+                  className={`relative overflow-hidden rounded-xl border bg-white p-1.5 shadow-sm ${theme.chipBorder}`}
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-[#f4f3ef]">
                     <SmartImage
@@ -306,6 +883,19 @@ function BlockSection({
                       sizes="(max-width: 1024px) 100vw, 460px"
                       className="object-cover"
                     />
+                    {editable && editorCallbacks && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          editorCallbacks.onOpenImagePicker(block.id, "image_url");
+                        }}
+                        className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-bold text-white shadow-lg transition hover:bg-[#b5091a]"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        Fotoğrafı Değiştir
+                      </button>
+                    )}
                   </div>
                   {attribution && (
                     <figcaption className="px-2 pt-2 pb-1 text-[11px] leading-snug text-[#666560]">
@@ -326,7 +916,7 @@ function BlockSection({
                 </figure>
               ) : (
                 <div
-                  className={`rounded-xl border bg-white/95 p-5 shadow-xs ${theme.chipBorder}`}
+                  className={`relative rounded-xl border bg-white/95 p-5 shadow-xs ${theme.chipBorder}`}
                 >
                   <div className="flex items-center gap-3 border-b border-[#efeee9] pb-3.5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -414,6 +1004,19 @@ function BlockSection({
                         </div>
                       )}
                   </dl>
+                  {editable && editorCallbacks && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        editorCallbacks.onOpenImagePicker(block.id, "image_url");
+                      }}
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#b5091a] bg-red-50/50 px-3 py-2 text-xs font-bold text-[#b5091a] hover:bg-red-100/70"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      + Manşete Fotoğraf Yükle / Seç
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -434,16 +1037,29 @@ function BlockSection({
       }>(d.items);
 
       return (
-        <section>
+        <section
+          style={customStyle}
+          className={`${
+            style.backgroundColor ? "rounded-2xl border border-[#e6e5e0] p-6" : ""
+          } ${fontClass} ${alignClass}`}
+        >
           {(eyebrow || title) && (
             <div className="mb-5">
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
               {title && (
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+                <h2
+                  style={{ color: style.textColor || undefined }}
+                  className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                    style.titleSize
+                  )}`}
+                >
                   {title}
                 </h2>
               )}
@@ -461,7 +1077,10 @@ function BlockSection({
                 <p className="text-xs font-medium text-[#666560]">
                   {item.label}
                 </p>
-                <p className="mt-2 text-2xl font-bold tracking-tight text-[#191919]">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="mt-2 text-2xl font-bold tracking-tight text-[#191919]"
+                >
                   {item.value}
                 </p>
                 {item.subtext && (
@@ -482,19 +1101,36 @@ function BlockSection({
       const html = renderSafeRichText(content);
 
       return (
-        <section className="rounded-2xl border border-[#e6e5e0] bg-white p-6 sm:p-8 lg:p-10">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`rounded-2xl border border-[#e6e5e0] p-6 sm:p-8 lg:p-10 ${fontClass} ${alignClass}`}
+        >
           {eyebrow && (
-            <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+            <p
+              style={{ color: style.accentColor || undefined }}
+              className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+            >
               {eyebrow}
             </p>
           )}
           {title && (
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+            <h2
+              style={{ color: style.textColor || undefined }}
+              className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                style.titleSize
+              )}`}
+            >
               {title}
             </h2>
           )}
           <div
-            className="prose prose-stone mt-5 max-w-none text-sm leading-relaxed text-[#2e2d2a] sm:text-base [&_a]:text-red-800 [&_a]:underline [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[#191919] [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3"
+            style={{ color: style.textColor || undefined }}
+            className={`prose prose-stone mt-5 max-w-none leading-relaxed text-[#2e2d2a] ${getBodySizeClass(
+              style.bodySize
+            )} [&_a]:text-red-800 [&_a]:underline [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[#191919] [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3`}
             dangerouslySetInnerHTML={{ __html: html }}
           />
           {sourceNote && (
@@ -508,7 +1144,7 @@ function BlockSection({
 
     case "image": {
       const imageUrl = asString(d.image_url);
-      if (!imageUrl) return null;
+      if (!imageUrl && !editable) return null;
       const alt = asString(
         d.alt,
         asString(d.caption, settings.association_name)
@@ -517,15 +1153,40 @@ function BlockSection({
       const attribution = asString(d.attribution);
 
       return (
-        <figure className="overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white">
+        <figure
+          style={customStyle}
+          className={`overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white ${fontClass}`}
+        >
           <div className="relative aspect-[16/9] max-h-[540px] w-full bg-stone-100">
-            <SmartImage
-              src={imageUrl}
-              alt={alt}
-              fill
-              sizes="(max-width: 1200px) 100vw, 1152px"
-              className="object-cover"
-            />
+            {imageUrl ? (
+              <SmartImage
+                src={imageUrl}
+                alt={alt}
+                fill
+                sizes="(max-width: 1200px) 100vw, 1152px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center p-8 text-center text-[#666560]">
+                <Camera className="h-10 w-10 text-stone-400" />
+                <p className="mt-2 text-sm font-semibold text-[#191919]">
+                  Henüz Fotoğraf Seçilmedi
+                </p>
+              </div>
+            )}
+            {editable && editorCallbacks && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  editorCallbacks.onOpenImagePicker(block.id, "image_url");
+                }}
+                className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-black/80 px-3.5 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-[#b5091a]"
+              >
+                <Camera className="h-4 w-4" />
+                {imageUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle / Seç"}
+              </button>
+            )}
           </div>
           {(caption || attribution) && (
             <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e6e5e0] px-5 py-3 text-xs text-[#666560]">
@@ -554,21 +1215,47 @@ function BlockSection({
       const html = renderSafeRichText(text);
 
       return (
-        <section className="overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`overflow-hidden rounded-2xl border border-[#e6e5e0] ${fontClass} ${alignClass}`}
+        >
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            {imageUrl && (
+            {(imageUrl || editable) && (
               <div
                 className={`relative min-h-[240px] overflow-hidden bg-stone-100 lg:col-span-5 ${
                   imagePosition === "right" ? "lg:order-2" : ""
                 }`}
               >
-                <SmartImage
-                  src={imageUrl}
-                  alt={imageAlt}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 480px"
-                  className="object-cover"
-                />
+                {imageUrl ? (
+                  <SmartImage
+                    src={imageUrl}
+                    alt={imageAlt}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 480px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center p-6 text-center text-[#666560]">
+                    <Camera className="h-8 w-8 text-stone-400" />
+                    <p className="mt-2 text-xs font-semibold">Görsel Alanı</p>
+                  </div>
+                )}
+                {editable && editorCallbacks && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      editorCallbacks.onOpenImagePicker(block.id, "image_url");
+                    }}
+                    className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-bold text-white shadow-lg transition hover:bg-[#b5091a]"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {imageUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}
+                  </button>
+                )}
                 {imageAttribution && (
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 py-2 text-[11px] text-white/90">
                     {imageAttributionUrl ? (
@@ -589,21 +1276,32 @@ function BlockSection({
             )}
             <div
               className={`p-6 sm:p-8 lg:p-10 ${
-                imageUrl ? "lg:col-span-7" : "lg:col-span-12"
+                imageUrl || editable ? "lg:col-span-7" : "lg:col-span-12"
               }`}
             >
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
               {title && (
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+                <h2
+                  style={{ color: style.textColor || undefined }}
+                  className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                    style.titleSize
+                  )}`}
+                >
                   {title}
                 </h2>
               )}
               <div
-                className="mt-4 space-y-3 text-sm leading-relaxed text-[#4a4945] sm:text-base [&_p]:mb-2"
+                style={{ color: style.textColor || undefined }}
+                className={`mt-4 space-y-3 leading-relaxed text-[#4a4945] ${getBodySizeClass(
+                  style.bodySize
+                )} [&_p]:mb-2`}
                 dangerouslySetInnerHTML={{ __html: html }}
               />
               {bullets.length > 0 && (
@@ -626,6 +1324,14 @@ function BlockSection({
                       href={ctaHref}
                       target="_blank"
                       rel="noopener noreferrer"
+                      style={
+                        style.accentColor
+                          ? {
+                              backgroundColor: style.accentColor,
+                              color: "#ffffff",
+                            }
+                          : undefined
+                      }
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#191919] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#333333]"
                     >
                       {ctaLabel}
@@ -634,6 +1340,14 @@ function BlockSection({
                   ) : (
                     <Link
                       href={ctaHref}
+                      style={
+                        style.accentColor
+                          ? {
+                              backgroundColor: style.accentColor,
+                              color: "#ffffff",
+                            }
+                          : undefined
+                      }
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#191919] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#333333]"
                     >
                       {ctaLabel}
@@ -673,16 +1387,29 @@ function BlockSection({
             : "sm:grid-cols-2 lg:grid-cols-3";
 
       return (
-        <section>
+        <section
+          style={customStyle}
+          className={`${
+            style.backgroundColor ? "rounded-2xl border border-[#e6e5e0] p-6" : ""
+          } ${fontClass} ${alignClass}`}
+        >
           {(eyebrow || title) && (
             <div className="mb-5">
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
               {title && (
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+                <h2
+                  style={{ color: style.textColor || undefined }}
+                  className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                    style.titleSize
+                  )}`}
+                >
                   {title}
                 </h2>
               )}
@@ -701,7 +1428,7 @@ function BlockSection({
                   className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#e6e5e0] bg-white p-6 transition hover:border-[#cfcec8]"
                 >
                   <div>
-                    {card.image_url && (
+                    {card.image_url ? (
                       <div className="mb-4">
                         <div className="relative h-44 w-full overflow-hidden rounded-lg bg-stone-100">
                           <SmartImage
@@ -711,6 +1438,23 @@ function BlockSection({
                             sizes="(max-width: 768px) 100vw, 360px"
                             className="object-cover"
                           />
+                          {editable && editorCallbacks && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                editorCallbacks.onOpenImagePicker(
+                                  block.id,
+                                  "card_image",
+                                  i
+                                );
+                              }}
+                              className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/80 px-2.5 py-1 text-[11px] font-bold text-white shadow-md hover:bg-[#b5091a]"
+                            >
+                              <Camera className="h-3 w-3" />
+                              Fotoğrafı Değiştir
+                            </button>
+                          )}
                         </div>
                         {card.attribution && (
                           <p className="mt-1.5 text-[11px] text-[#666560]">
@@ -729,6 +1473,25 @@ function BlockSection({
                           </p>
                         )}
                       </div>
+                    ) : (
+                      editable &&
+                      editorCallbacks && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            editorCallbacks.onOpenImagePicker(
+                              block.id,
+                              "card_image",
+                              i
+                            );
+                          }}
+                          className="mb-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#cfcec8] bg-[#fbfbfa] py-2.5 text-xs font-medium text-[#666560] hover:border-[#b5091a] hover:text-[#b5091a]"
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          + Karta Fotoğraf Ekle
+                        </button>
+                      )
                     )}
                     {card.badge && (
                       <span className="inline-block rounded-md bg-[#f4f3ef] px-2.5 py-1 text-[11px] font-semibold text-[#191919]">
@@ -775,6 +1538,182 @@ function BlockSection({
       );
     }
 
+    case "custom_tabs": {
+      return (
+        <CustomTabsSection
+          block={block}
+          style={style}
+          editable={editable}
+          editorCallbacks={editorCallbacks}
+        />
+      );
+    }
+
+    case "condolence_list": {
+      const eyebrow = asString(d.eyebrow, "Taziye & Vefat Duyuruları");
+      const title = asString(d.title, "Güncel Taziye İlanları");
+      const description = asString(
+        d.description,
+        "Köyümüzden ve gurbetteki hemşehrilerimizden vefat haberleri, cenaze vakitleri ve başsağlığı mesajları."
+      );
+      const customNote = asString(d.custom_note);
+      const limit = asNumber(d.limit, 20);
+      const showPrompt = d.show_prompt !== false;
+
+      const condolences = (storeData.condolences || [])
+        .filter(
+          (c) =>
+            c.is_published &&
+            c.status !== "archived" &&
+            !/örnek|panelden/i.test(c.deceased_name || "")
+        )
+        .slice(0, limit);
+
+      return (
+        <section
+          style={customStyle}
+          className={`space-y-6 ${
+            style.backgroundColor ? "rounded-2xl border border-[#e6e5e0] p-6" : ""
+          } ${fontClass} ${alignClass}`}
+        >
+          {(eyebrow || title || description) && (
+            <div>
+              {eyebrow && (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase">
+                  <HeartHandshake className="h-3.5 w-3.5" />
+                  {eyebrow}
+                </div>
+              )}
+              {title && (
+                <h2
+                  style={{ color: style.textColor || undefined }}
+                  className={`mt-2.5 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                    style.titleSize
+                  )}`}
+                >
+                  {title}
+                </h2>
+              )}
+              {description && (
+                <p className="mt-1.5 text-sm text-[#44433f]">{description}</p>
+              )}
+            </div>
+          )}
+
+          {customNote && (
+            <div className="rounded-xl border border-stone-300 bg-stone-50/90 p-4 text-sm leading-relaxed text-stone-800">
+              {customNote}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {condolences.length === 0 ? (
+              <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-8 text-center text-sm text-[#666560]">
+                Şu anda yayında olan taziye ilanı bulunmamaktadır.
+              </div>
+            ) : (
+              condolences.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#e6e5e0] bg-white p-4 sm:p-6"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3.5">
+                      {item.image_url && (
+                        <img
+                          src={item.image_url}
+                          alt={item.deceased_name}
+                          className="h-16 w-16 shrink-0 rounded-xl border border-[#e6e5e0] object-cover shadow-xs"
+                        />
+                      )}
+                      <div>
+                        <h3 className="text-lg font-semibold text-[#191919] sm:text-xl">
+                          {item.deceased_name}
+                        </h3>
+                        {item.age_or_note && (
+                          <p className="mt-0.5 text-xs text-[#666560] sm:text-sm">
+                            {item.age_or_note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <span className="rounded-md bg-[#f4f3ef] px-2.5 py-1 text-xs font-medium text-[#666560]">
+                      {formatDateTR(item.created_at)}
+                    </span>
+                  </div>
+
+                  {(item.funeral_date || item.burial_place) && (
+                    <div className="mt-4 grid gap-2.5 rounded-lg border border-[#e6e5e0] bg-[#fbfbfa] p-3.5 text-xs sm:grid-cols-2 sm:gap-3 sm:p-4 sm:text-sm">
+                      {item.funeral_date && (
+                        <div className="flex items-start gap-2 text-[#191919]">
+                          <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#666560]" />
+                          <span>
+                            <strong>Defin / Vakit:</strong> {item.funeral_date}
+                          </span>
+                        </div>
+                      )}
+                      {item.burial_place && (
+                        <div className="flex items-start gap-2 text-[#191919]">
+                          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#666560]" />
+                          <span>
+                            <strong>Defin Yeri:</strong> {item.burial_place}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {item.message && (
+                    <p className="mt-4 text-sm leading-relaxed text-[#666560]">
+                      {item.message}
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e6e5e0] pt-3.5">
+                    {item.relatives ? (
+                      <p className="text-xs font-medium text-[#191919]">
+                        İlanı Paylaşan / Yakınları: {item.relatives}
+                      </p>
+                    ) : (
+                      <span className="text-xs text-[#666560]">
+                        Başsağlığı dileriz
+                      </span>
+                    )}
+                    <ShareButtons
+                      title={condolenceShareTitle(item)}
+                      path="/taziye"
+                      showPrint
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {showPrompt && (
+            <div className="no-print flex flex-col gap-4 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[#191919]">
+                  Yeni Taziye Bildirimi İletmek İster misiniz?
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#666560]">
+                  Vefat ve cenaze vakti duyurularını portalda yayımlatmak için İletişim
+                  sayfasından derneğimize hızlıca bilgi ulaştırabilirsiniz.
+                </p>
+              </div>
+              <Link
+                href="/iletisim"
+                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#191919] px-4 py-2 text-xs font-medium text-white hover:bg-[#333333]"
+              >
+                <MessageSquarePlus className="h-4 w-4" />
+                Taziye Bildirimi İlet
+              </Link>
+            </div>
+          )}
+        </section>
+      );
+    }
+
     case "timeline": {
       const eyebrow = asString(d.eyebrow);
       const title = asString(d.title);
@@ -788,14 +1727,28 @@ function BlockSection({
       }>(d.items);
 
       return (
-        <section className="rounded-2xl border border-[#e6e5e0] bg-white p-6 sm:p-8">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`rounded-2xl border border-[#e6e5e0] p-6 sm:p-8 ${fontClass} ${alignClass}`}
+        >
           {eyebrow && (
-            <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+            <p
+              style={{ color: style.accentColor || undefined }}
+              className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+            >
               {eyebrow}
             </p>
           )}
           {title && (
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+            <h2
+              style={{ color: style.textColor || undefined }}
+              className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                style.titleSize
+              )}`}
+            >
               {title}
             </h2>
           )}
@@ -816,7 +1769,10 @@ function BlockSection({
                   <span className="text-sm font-bold text-[#191919]">
                     {row.year}
                   </span>
-                  <span className="text-lg font-bold text-red-800">
+                  <span
+                    style={{ color: style.accentColor || undefined }}
+                    className="text-lg font-bold text-red-800"
+                  >
                     {row.value}
                   </span>
                 </div>
@@ -836,7 +1792,8 @@ function BlockSection({
       const limit = asNumber(d.limit, 6);
       const category = asString(d.category, "all");
       const moreLabel = asString(d.more_label, "Tümünü Gör");
-      const moreHref = sanitizeSafeUrl(asString(d.more_href, "/duyurular")) || "/duyurular";
+      const moreHref =
+        sanitizeSafeUrl(asString(d.more_href, "/duyurular")) || "/duyurular";
 
       const posts: Post[] = (storeData.posts || [])
         .filter((p) =>
@@ -845,15 +1802,28 @@ function BlockSection({
         .slice(0, limit);
 
       return (
-        <section>
+        <section
+          style={customStyle}
+          className={`${
+            style.backgroundColor ? "rounded-2xl border border-[#e6e5e0] p-6" : ""
+          } ${fontClass} ${alignClass}`}
+        >
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
-              <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+              <h2
+                style={{ color: style.textColor || undefined }}
+                className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                  style.titleSize
+                )}`}
+              >
                 {title}
               </h2>
             </div>
@@ -932,24 +1902,38 @@ function BlockSection({
       const limit = asNumber(d.limit, 6);
       const album = asString(d.album, "Tümü");
       const moreLabel = asString(d.more_label, "Galeriyi Aç");
-      const moreHref = sanitizeSafeUrl(asString(d.more_href, "/galeri")) || "/galeri";
+      const moreHref =
+        sanitizeSafeUrl(asString(d.more_href, "/galeri")) || "/galeri";
 
       const photos = (storeData.gallery_photos || [])
         .filter((g) => (album === "Tümü" || !album ? true : g.album === album))
         .slice(0, limit);
 
-      if (photos.length === 0) return null;
+      if (photos.length === 0 && !editable) return null;
 
       return (
-        <section>
+        <section
+          style={customStyle}
+          className={`${
+            style.backgroundColor ? "rounded-2xl border border-[#e6e5e0] p-6" : ""
+          } ${fontClass} ${alignClass}`}
+        >
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
-              <h2 className="mt-1 text-xl font-bold tracking-tight text-[#191919] sm:text-2xl">
+              <h2
+                style={{ color: style.textColor || undefined }}
+                className={`mt-1 font-bold tracking-tight text-[#191919] ${getTitleSizeClass(
+                  style.titleSize
+                )}`}
+              >
                 {title}
               </h2>
             </div>
@@ -961,7 +1945,13 @@ function BlockSection({
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <GalleryLightbox photos={photos} />
+          {photos.length > 0 ? (
+            <GalleryLightbox photos={photos} />
+          ) : (
+            <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-8 text-center text-sm text-[#666560]">
+              Bu albümde henüz fotoğraf yok.
+            </div>
+          )}
         </section>
       );
     }
@@ -987,7 +1977,10 @@ function BlockSection({
         theme === "light" ? "text-[#666560]" : "text-stone-200";
 
       return (
-        <section className={`rounded-2xl border p-7 sm:p-10 ${wrapperClass}`}>
+        <section
+          style={customStyle}
+          className={`rounded-2xl border p-7 sm:p-10 ${wrapperClass} ${fontClass} ${alignClass}`}
+        >
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
               {eyebrow && (
@@ -999,7 +1992,13 @@ function BlockSection({
                   {eyebrow}
                 </p>
               )}
-              <h2 className="mt-1.5 text-xl font-bold sm:text-2xl">{title}</h2>
+              <h2
+                className={`mt-1.5 font-bold ${getTitleSizeClass(
+                  style.titleSize
+                )}`}
+              >
+                {title}
+              </h2>
               {description && (
                 <p className={`mt-2 text-sm leading-relaxed ${descClass}`}>
                   {description}
@@ -1007,8 +2006,9 @@ function BlockSection({
               )}
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
-              {primaryLabel && primaryHref && (
-                primaryHref.startsWith("http") ? (
+              {primaryLabel &&
+                primaryHref &&
+                (primaryHref.startsWith("http") ? (
                   <a
                     href={primaryHref}
                     target="_blank"
@@ -1034,10 +2034,10 @@ function BlockSection({
                     {primaryLabel}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                )
-              )}
-              {secondaryLabel && secondaryHref && (
-                secondaryHref.startsWith("http") ? (
+                ))}
+              {secondaryLabel &&
+                secondaryHref &&
+                (secondaryHref.startsWith("http") ? (
                   <a
                     href={secondaryHref}
                     target="_blank"
@@ -1061,8 +2061,7 @@ function BlockSection({
                   >
                     {secondaryLabel}
                   </Link>
-                )
-              )}
+                ))}
             </div>
           </div>
         </section>
@@ -1076,16 +2075,30 @@ function BlockSection({
         d.items
       );
 
-      if (items.length === 0) return null;
+      if (items.length === 0 && !editable) return null;
 
       return (
-        <section className="rounded-2xl border border-[#e6e5e0] bg-white p-6 sm:p-8">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`rounded-2xl border border-[#e6e5e0] p-6 sm:p-8 ${fontClass} ${alignClass}`}
+        >
           {eyebrow && (
-            <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+            <p
+              style={{ color: style.accentColor || undefined }}
+              className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+            >
               {eyebrow}
             </p>
           )}
-          <h2 className="mt-1 text-xl font-bold text-[#191919] sm:text-2xl">
+          <h2
+            style={{ color: style.textColor || undefined }}
+            className={`mt-1 font-bold text-[#191919] ${getTitleSizeClass(
+              style.titleSize
+            )}`}
+          >
             {title}
           </h2>
           <div className="mt-6 divide-y divide-[#e6e5e0]">
@@ -1110,7 +2123,9 @@ function BlockSection({
     case "iban_card": {
       const rawIban = settings.iban_number?.trim() || "";
       const iban =
-        rawIban && isValidTurkishIban(rawIban) && !/^TR00/i.test(rawIban.replace(/\s+/g, ""))
+        rawIban &&
+        isValidTurkishIban(rawIban) &&
+        !/^TR00/i.test(rawIban.replace(/\s+/g, ""))
           ? rawIban
           : "";
       const rawBank = settings.iban_bank?.trim() || "";
@@ -1121,14 +2136,17 @@ function BlockSection({
       const title = asString(d.title, "Resmî Banka Hesap Bilgileri");
       const description = asString(d.description);
 
-      // Ana sayfada IBAN tanımlı değilse bu bölüm tamamen gizlenir
-      if (!iban && !isDonatePage) {
+      // Ana sayfada IBAN tanımlı değilse bu bölüm ziyaretçide gizlenir, ancak canlı editörde gösterilir
+      if (!iban && !isDonatePage && !editable) {
         return null;
       }
 
-      if (!iban && isDonatePage) {
+      if (!iban && (isDonatePage || editable)) {
         return (
-          <section className="rounded-2xl border border-[#e6e5e0] bg-[#fbfbfa] p-6 sm:p-8">
+          <section
+            style={customStyle}
+            className={`rounded-2xl border border-[#e6e5e0] bg-[#fbfbfa] p-6 sm:p-8 ${fontClass}`}
+          >
             <div className="flex items-start gap-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e6e5e0] bg-white text-[#191919]">
                 <Landmark className="h-5 w-5" />
@@ -1149,15 +2167,29 @@ function BlockSection({
       }
 
       return (
-        <section className="rounded-2xl border border-[#e6e5e0] bg-white p-6 sm:p-8">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`rounded-2xl border border-[#e6e5e0] p-6 sm:p-8 ${fontClass}`}
+        >
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div>
               {eyebrow && (
-                <p className="text-xs font-semibold tracking-wider text-red-800 uppercase">
+                <p
+                  style={{ color: style.accentColor || undefined }}
+                  className="text-xs font-semibold tracking-wider text-red-800 uppercase"
+                >
                   {eyebrow}
                 </p>
               )}
-              <h2 className="mt-1 text-xl font-bold text-[#191919] sm:text-2xl">
+              <h2
+                style={{ color: style.textColor || undefined }}
+                className={`mt-1 font-bold text-[#191919] ${getTitleSizeClass(
+                  style.titleSize
+                )}`}
+              >
                 {title}
               </h2>
               {description && (
@@ -1215,7 +2247,7 @@ function BlockSection({
         )
         .sort((a, b) => (a.display_order ?? 99) - (b.display_order ?? 99));
 
-      if (validMembers.length === 0) {
+      if (validMembers.length === 0 && !editable) {
         return null;
       }
 
@@ -1224,12 +2256,23 @@ function BlockSection({
       const description = asString(d.description);
 
       return (
-        <section className="rounded-2xl border border-[#e6e5e0] bg-white p-6 sm:p-8">
+        <section
+          style={{
+            backgroundColor: style.backgroundColor || "#ffffff",
+            color: style.textColor || undefined,
+          }}
+          className={`rounded-2xl border border-[#e6e5e0] p-6 sm:p-8 ${fontClass}`}
+        >
           <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-red-800 uppercase">
             <Users className="h-4 w-4" />
             <span>{eyebrow}</span>
           </div>
-          <h2 className="mt-1 text-xl font-bold text-[#191919] sm:text-2xl">
+          <h2
+            style={{ color: style.textColor || undefined }}
+            className={`mt-1 font-bold text-[#191919] ${getTitleSizeClass(
+              style.titleSize
+            )}`}
+          >
             {title}
           </h2>
           {description && (
@@ -1255,7 +2298,7 @@ function BlockSection({
                     <img
                       src={member.photo_url}
                       alt={member.full_name}
-                      className="h-14 w-14 shrink-0 rounded-full object-cover border border-[#e6e5e0] shadow-xs"
+                      className="h-14 w-14 shrink-0 rounded-full border border-[#e6e5e0] object-cover shadow-xs"
                     />
                   ) : (
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6e5e0] bg-[#f4f3ef] text-sm font-bold text-stone-700 shadow-xs">
@@ -1266,7 +2309,7 @@ function BlockSection({
                     <span className="inline-block rounded bg-white px-2.5 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-[#e6e5e0]">
                       {member.role}
                     </span>
-                    <h3 className="mt-1.5 text-base font-bold text-[#191919] truncate">
+                    <h3 className="mt-1.5 truncate text-base font-bold text-[#191919]">
                       {member.full_name}
                     </h3>
                     {member.bio && (
@@ -1299,9 +2342,15 @@ function BlockSection({
           : "";
 
       return (
-        <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <section className={`grid grid-cols-1 gap-8 lg:grid-cols-12 ${fontClass}`}>
           <div className="space-y-4 lg:col-span-5">
-            <div className="rounded-2xl border border-[#e6e5e0] bg-white p-6">
+            <div
+              style={{
+                backgroundColor: style.backgroundColor || "#ffffff",
+                color: style.textColor || undefined,
+              }}
+              className="rounded-2xl border border-[#e6e5e0] p-6"
+            >
               <h2 className="text-lg font-bold text-[#191919]">{title}</h2>
               {description && (
                 <p className="mt-1.5 text-sm text-[#666560]">{description}</p>
@@ -1311,7 +2360,9 @@ function BlockSection({
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-red-800" />
                   <div>
-                    <p className="font-semibold text-[#191919]">Yerleşim / Merkez</p>
+                    <p className="font-semibold text-[#191919]">
+                      Yerleşim / Merkez
+                    </p>
                     <p className="text-[#666560]">
                       {settings.association_address ||
                         "Büyükakören Köyü, Yıldızeli / Sivas PK: 58502"}
@@ -1409,7 +2460,7 @@ function BlockSection({
       const osmLink = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=14/${lat}/${lng}`;
 
       return (
-        <section className="overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white">
+        <section className={`overflow-hidden rounded-2xl border border-[#e6e5e0] bg-white ${fontClass}`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e5e0] p-5 sm:px-6">
             <div>
               <h2 className="text-lg font-bold text-[#191919]">{title}</h2>
