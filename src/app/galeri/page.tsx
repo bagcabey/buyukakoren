@@ -24,12 +24,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GaleriPage() {
-  const [page, data] = await Promise.all([
+  const [page, activityPage, data] = await Promise.all([
     getPageBySlug("/galeri", false),
+    getPageBySlug("/faaliyetler", false),
     getAllStoreData(false),
   ]);
   const photos = data.gallery_photos;
-  const pageActivities = pageBlocksToActivities(page?.blocks || []);
+  const pageActivities = pageBlocksToActivities(activityPage?.blocks || []);
 
   const orderedBlocks = [...(page?.blocks || [])]
     .filter((b) => b.visible !== false)

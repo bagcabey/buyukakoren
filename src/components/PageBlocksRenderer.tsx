@@ -8,6 +8,7 @@ import { GalleryLightbox } from "./GalleryLightbox";
 import { SmartImage } from "./SmartImage";
 import { ShareButtons } from "./ShareButtons";
 import { condolenceShareTitle } from "@/lib/condolence";
+import { activityAlbumTitle } from "@/lib/activity";
 import {
   formatDateTR,
   getCategoryLabel,
@@ -739,21 +740,7 @@ function BlockSection({
               (item) => typeof item?.image_url === "string" && item.image_url.trim()
             )
           : [];
-      const activityGalleryPhotos: GalleryPhoto[] = [
-        ...(imageUrl
-          ? [
-              {
-                id: `${block.id}-cover`,
-                title: `${title} • Kapak`,
-                album: title,
-                category: "Faaliyet Resimleri",
-                image_url: imageUrl,
-                image_alt: imageAlt,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ]
-          : []),
-        ...activityExtraImages.map((item, index) => ({
+      const activityGalleryPhotos: GalleryPhoto[] = activityExtraImages.map((item, index) => ({
           id:
             typeof item.id === "string" && item.id
               ? item.id
@@ -762,7 +749,7 @@ function BlockSection({
             typeof item.title === "string" && item.title.trim()
               ? item.title
               : title,
-          album: title,
+          album: activityAlbumTitle(title),
           category: "Faaliyet Resimleri",
           image_url: String(item.image_url),
           image_alt: typeof item.title === "string" ? item.title : title,
@@ -772,8 +759,7 @@ function BlockSection({
           attribution_url: typeof item.license_url === "string" ? item.license_url : null,
           source_url: typeof item.source_url === "string" ? item.source_url : null,
           created_at: "2026-01-01T00:00:00.000Z",
-        })),
-      ];
+        }));
 
       return (
         <section

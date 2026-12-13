@@ -24,6 +24,7 @@ import {
   GALLERY_CATEGORY_ASSOCIATION,
   GALLERY_CATEGORY_VILLAGE,
   getGalleryCategory,
+  inferUploadedGalleryPlacement,
 } from "./gallery";
 import { DEFAULT_NAV_ITEMS, INITIAL_STORE_DATA } from "./seed";
 import {
@@ -210,7 +211,16 @@ function firstArrayValue(source: Record<string, unknown>, keys: string[]): unkno
 }
 
 function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): GalleryPhoto {
-  const rawCategory = getGalleryCategory({ album: photo.album || "", category: photo.category });
+  const inferredPlacement = inferUploadedGalleryPlacement({
+    title: photo.title || "",
+    album: photo.album || "",
+    category: photo.category,
+    image_url: photo.image_url || "",
+  });
+  const normalizedAlbum = inferredPlacement?.album || photo.album || "";
+  const rawCategory =
+    inferredPlacement?.category ||
+    getGalleryCategory({ album: normalizedAlbum, category: photo.category });
   const category = rawCategory === "Dernek Faaliyetleri"
     ? GALLERY_CATEGORY_ASSOCIATION
     : rawCategory === "Faaliyet"
@@ -219,7 +229,7 @@ function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): Gal
   return {
     id: typeof photo.id === "string" && photo.id ? photo.id : `gal-${Date.now()}-${index}`,
     title: typeof photo.title === "string" ? photo.title : "Köyümüzden Kare",
-    album: typeof photo.album === "string" && photo.album ? photo.album : category,
+    album: typeof normalizedAlbum === "string" && normalizedAlbum ? normalizedAlbum : category,
     category,
     image_url: typeof photo.image_url === "string" ? photo.image_url : "",
     image_alt: typeof photo.image_alt === "string" ? photo.image_alt : null,
@@ -614,9 +624,19 @@ function sanitizeLegacyPlaceholders(
   const filteredGallery = galleryPhotos.filter(
     (g) => !legacyKoyRe.test(g.image_url || "")
   );
-  const rawGallery = needsCatalogMigration
-    ? [...filteredGallery, ...CATALOG_GALLERY_PHOTOS]
-    : filteredGallery;
+  // Canlı anlık görüntüleri kataloğun yalnız bir bölümünü taşıyabilir. Katalog
+  // kimliği bulunan tek bir kayıt var diye eksik köy manzaralarını atlamamak
+  // için yalnız eksik katalog fotoğraflarını tamamlarız; mevcut kayıtlar ve
+  // müdürün kategori seçimleri korunur.
+  const existingCatalogIds = new Set(
+    filteredGallery
+      .map((photo) => photo.id)
+      .filter((id): id is string => typeof id === "string" && id.startsWith("gal-kat-"))
+  );
+  const missingCatalogPhotos = CATALOG_GALLERY_PHOTOS.filter(
+    (photo) => !existingCatalogIds.has(photo.id)
+  );
+  const rawGallery = [...filteredGallery, ...missingCatalogPhotos];
 
   // Aynı ID'li galeri fotoğraflarını tekilleştir (en güncel kaydı koru)
   const seenGalleryIds = new Set<string>();

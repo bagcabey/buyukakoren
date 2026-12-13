@@ -46,3 +46,12 @@
 - Gerçek canlı veritabanı/Blob hesabına bağlantı üzerinden deploy sonrası kabul testi yapılmadı; yerel dosya katmanı ve mevcut uygulama API'leri doğrulandı.
 - `npm test` kendi geçici test anahtarını kullandığı için yerel şifreli güvenlik dosyasında geçici anahtar uyumsuzluğu uyarısı üretebiliyor. Test sonrası dosya mevcut ortam anahtarıyla geri şifrelendi, admin girişiyle doğrulandı; `!KORUMA-SILINMEZ/` klasörüne dokunulmadı.
 
+## Görev 4 — Son düzeltmeler
+
+- `/dernek` ve diğer sayfa hero'larında yinelenen faaliyet fotoğrafı/logo listesi kaldırıldı. Faaliyetler sayfasında yalnız kapak dışındaki ek fotoğraflar gösteriliyor; yalnız kapak varsa liste çıkmıyor.
+- `/faaliyetler` sayfasındaki dört faaliyet otomatik olarak **Faaliyet Resimleri** albümüne dönüştürülüyor. Albüm adları düzgün başlık biçiminde; faaliyet albümünde kapak ve tüm faaliyet fotoğrafları açılıyor, yeni fotoğraf eklenince türetilmiş albüm güncelleniyor.
+- Canlı verideki 12 `/api/media` yüklemesi normalize edildi: 3 kayıt **Dernek Resimleri**, 9 WhatsApp etkinlik fotoğrafı **Diğer Faaliyet Fotoğrafları** albümü altında **Faaliyet Resimleri** oldu. Boş kategori alanları albümden idempotent biçimde tamamlanıyor; açık admin seçimleri korunuyor. Commons/katalog köy manzaraları **Köyümüzden Kareler** altında kaldı.
+- Admin **Galeri** ekranında her fotoğrafın kategori ve albümü tek tıkla açılır listelerden değiştirilebilir hale getirildi.
+- `sdfdsfdf / snfjkdsnfjds` deneme kartı silinmedi. Admin `Gelişmiş > Sayfa tasarımcısı > Derneğimiz` ekranında kartların düzenleme ve silme akışı doğrulandı. **Müdürün silmesi gereken deneme kartı:** `sdfdsfdsf / snfjkdsnfjds`.
+- Görev 4 canlı veri kanıtları `teslim-raporu/2026-12-13/canli-veri-2/` altında alındı. `data/store.json` canlı deneme sonrasında yedeğinden geri kondu.
+

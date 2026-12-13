@@ -37,7 +37,12 @@ import {
   X,
 } from "lucide-react";
 import { formatDateTR, getCategoryLabel } from "@/lib/format";
-import { getGalleryCategory, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
+import { pageBlocksToActivities, activityAlbumTitle } from "@/lib/activity";
+import {
+  getGalleryCategory,
+  GALLERY_ALBUM_OTHER_ACTIVITY,
+  GALLERY_CATEGORY_ACTIVITY,
+} from "@/lib/gallery";
 import {
   AdminRole,
   BoardGroup,
@@ -803,15 +808,36 @@ export function AdminDashboard({
   );
   const activityAlbumOptions = Array.from(
     new Set([
-      ...data.posts.filter((post) => post.category === "faaliyet" || post.project_status).map((post) => post.title),
+      GALLERY_ALBUM_OTHER_ACTIVITY,
+      ...data.posts
+        .filter((post) => post.category === "faaliyet" || post.project_status)
+        .map((post) => activityAlbumTitle(post.title)),
+      ...pageBlocksToActivities(
+        data.pages?.find((page) => page.slug === "/faaliyetler")?.blocks || []
+      ).map((activity) => activityAlbumTitle(activity.title)),
       ...(data.site_settings.gallery_albums || [])
         .filter((album) => album.category === GALLERY_CATEGORY_ACTIVITY)
-        .map((album) => album.title),
+        .map((album) => activityAlbumTitle(album.title)),
       ...data.gallery_photos
         .filter((photo) => getGalleryCategory(photo) === GALLERY_CATEGORY_ACTIVITY)
-        .map((photo) => photo.album),
+        .map((photo) => activityAlbumTitle(photo.album)),
     ])
   );
+
+  function galleryAlbumOptions(category: string, currentAlbum?: string): string[] {
+    const values = [
+      category,
+      ...(category === GALLERY_CATEGORY_ACTIVITY ? activityAlbumOptions : []),
+      ...(data.site_settings.gallery_albums || [])
+        .filter((album) => album.category === category)
+        .map((album) => album.title),
+      ...data.gallery_photos
+        .filter((photo) => getGalleryCategory(photo) === category)
+        .map((photo) => photo.album),
+      currentAlbum || "",
+    ];
+    return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  }
 
   async function handleAddCustomCategory(kind: "post" | "gallery") {
     const raw = kind === "post" ? newPostCatInput : newGalAlbumInput;
@@ -958,6 +984,31 @@ export function AdminDashboard({
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       handleConflictOrError(res, "Galeri fotoğrafı kaydedilemedi.", errJson);
     }
+  }
+
+  async function handleQuickGalleryUpdate(
+    photo: GalleryPhoto,
+    changes: Partial<Pick<GalleryPhoto, "category" | "album">>
+  ) {
+    const nextCategory = changes.category || getGalleryCategory(photo);
+    const nextAlbum = changes.album || photo.album || nextCategory;
+    const res = await fetch("/api/gallery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...photo,
+        category: nextCategory,
+        album: nextAlbum,
+        expected_version: storeVersion,
+      }),
+    });
+    if (res.ok) {
+      await refreshAll();
+      notify("Fotoğrafın kategori/albüm bilgisi güncellendi.");
+      return;
+    }
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    handleConflictOrError(res, "Fotoğrafın kategori/albüm bilgisi güncellenemedi.", errJson);
   }
 
   async function handleDeleteGallery(id: string) {
@@ -2714,6 +2765,57 @@ export function AdminDashboard({
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 border-t border-[#e6e5e0] bg-[#fbfbfa] p-3 sm:grid-cols-2">
+                    <label className="text-[10px] font-semibold text-[#666560]">
+                      Kategori
+                      <select
+                        aria-label={`${g.title} kategorisi`}
+                        value={getGalleryCategory(g)}
+                        onChange={(event) => {
+                          const nextCategory = event.target.value;
+                          const currentAlbum = g.album || "";
+                          const nextAlbum =
+                            nextCategory === GALLERY_CATEGORY_ACTIVITY
+                              ? activityAlbumOptions.includes(currentAlbum)
+                                ? currentAlbum
+                                : GALLERY_ALBUM_OTHER_ACTIVITY
+                              : nextCategory;
+                          void handleQuickGalleryUpdate(g, {
+                            category: nextCategory,
+                            album: nextAlbum,
+                          });
+                        }}
+                        className="mt-1 w-full rounded-md border border-[#e6e5e0] bg-white px-2 py-1.5 text-xs font-medium text-[#191919]"
+                      >
+                        {galleryCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-[10px] font-semibold text-[#666560]">
+                      Albüm
+                      <select
+                        aria-label={`${g.title} albümü`}
+                        value={g.album || getGalleryCategory(g)}
+                        onChange={(event) =>
+                          void handleQuickGalleryUpdate(g, {
+                            album: event.target.value,
+                          })
+                        }
+                        className="mt-1 w-full rounded-md border border-[#e6e5e0] bg-white px-2 py-1.5 text-xs font-medium text-[#191919]"
+                      >
+                        {galleryAlbumOptions(getGalleryCategory(g), g.album).map(
+                          (album) => (
+                            <option key={album} value={album}>
+                              {album}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </label>
                   </div>
                 </div>
               ))}

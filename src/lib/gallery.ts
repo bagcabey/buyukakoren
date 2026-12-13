@@ -3,6 +3,7 @@ import { GalleryPhoto } from "./types";
 export const GALLERY_CATEGORY_VILLAGE = "Köyümüzden Kareler";
 export const GALLERY_CATEGORY_ASSOCIATION = "Dernek Resimleri";
 export const GALLERY_CATEGORY_ACTIVITY = "Faaliyet Resimleri";
+export const GALLERY_ALBUM_OTHER_ACTIVITY = "Diğer Faaliyet Fotoğrafları";
 
 export const DEFAULT_GALLERY_CATEGORIES = [
   GALLERY_CATEGORY_VILLAGE,
@@ -20,8 +21,35 @@ export function getGalleryCategory(photo: Pick<GalleryPhoto, "album" | "category
   const album = (photo.album || "").trim();
   if (/^dernek faaliyetleri$/i.test(album)) return GALLERY_CATEGORY_ASSOCIATION;
   if (/^yıldızeli ve çevresi$/i.test(album)) return GALLERY_CATEGORY_VILLAGE;
-  if (/^faaliyet resimleri$/i.test(album)) return GALLERY_CATEGORY_ACTIVITY;
+  if (/^(faaliyet resimleri|diğer faaliyet fotoğrafları)$/i.test(album)) {
+    return GALLERY_CATEGORY_ACTIVITY;
+  }
   return album || GALLERY_CATEGORY_VILLAGE;
+}
+
+/**
+ * Görev 3 canlı yüklemelerindeki kategori boşluğunu yalnızca açık kategori
+ * yokken düzeltir. Böylece müdürün sonradan yaptığı kategori seçimi korunur.
+ */
+export function inferUploadedGalleryPlacement(
+  photo: Pick<GalleryPhoto, "title" | "album" | "category" | "image_url">
+): { category: string; album: string } | null {
+  if (photo.category?.trim()) return null;
+  if (!/^\/api\/media\//i.test(photo.image_url || "")) return null;
+
+  const title = (photo.title || "").trim();
+  const normalizedTitle = title.toLocaleLowerCase("tr-TR");
+  if (normalizedTitle === "logo" || normalizedTitle.includes("ilk olağan genel kurul")) {
+    return {
+      category: GALLERY_CATEGORY_ASSOCIATION,
+      album: GALLERY_CATEGORY_ASSOCIATION,
+    };
+  }
+
+  return {
+    category: GALLERY_CATEGORY_ACTIVITY,
+    album: GALLERY_ALBUM_OTHER_ACTIVITY,
+  };
 }
 
 export function isActivityGalleryPhoto(photo: Pick<GalleryPhoto, "album" | "category">): boolean {

@@ -2,17 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Images } from "lucide-react";
-import { getGalleryCategory, DEFAULT_GALLERY_CATEGORIES, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
+import {
+  getGalleryCategory,
+  DEFAULT_GALLERY_CATEGORIES,
+  GALLERY_CATEGORY_ACTIVITY,
+} from "@/lib/gallery";
+import { activityAlbumTitle } from "@/lib/activity";
 import { GalleryAlbum, GalleryPhoto, Post } from "@/lib/types";
 import { GalleryLightbox } from "./GalleryLightbox";
 
 function activityPhotos(activity: Post): GalleryPhoto[] {
+  const album = activityAlbumTitle(activity.title);
   return [
     ...(activity.image_url
       ? [{
           id: `${activity.id}-cover`,
           title: `${activity.title} • Kapak`,
-          album: activity.title,
+          album,
           category: GALLERY_CATEGORY_ACTIVITY,
           image_url: activity.image_url,
           image_alt: activity.image_alt || activity.title,
@@ -22,7 +28,7 @@ function activityPhotos(activity: Post): GalleryPhoto[] {
     ...((activity.extra_images || []).map((image, index) => ({
       id: image.id || `${activity.id}-photo-${index}`,
       title: image.title || activity.title,
-      album: activity.title,
+      album,
       category: GALLERY_CATEGORY_ACTIVITY,
       image_url: image.image_url,
       image_alt: image.title || activity.title,
@@ -76,17 +82,20 @@ export function GalleryBrowser({
     if (activeCategory !== GALLERY_CATEGORY_ACTIVITY) return [];
     const byTitle = new Map<string, { title: string; cover_url?: string | null; count: number }>();
     for (const album of definedAlbums.filter((item) => item.category === GALLERY_CATEGORY_ACTIVITY)) {
-      byTitle.set(album.title, { title: album.title, cover_url: album.cover_url, count: 0 });
+      const title = activityAlbumTitle(album.title);
+      byTitle.set(title, { title, cover_url: album.cover_url, count: 0 });
     }
     for (const photo of categoryPhotos) {
-      const current = byTitle.get(photo.album) || { title: photo.album, cover_url: null, count: 0 };
-      byTitle.set(photo.album, { ...current, cover_url: current.cover_url || photo.image_url, count: current.count + 1 });
+      const title = activityAlbumTitle(photo.album);
+      const current = byTitle.get(title) || { title, cover_url: null, count: 0 };
+      byTitle.set(title, { ...current, cover_url: current.cover_url || photo.image_url, count: current.count + 1 });
     }
     for (const activity of activities) {
-      const activityPhotosInGallery = categoryPhotos.filter((photo) => photo.album === activity.title);
+      const title = activityAlbumTitle(activity.title);
+      const activityPhotosInGallery = categoryPhotos.filter((photo) => activityAlbumTitle(photo.album) === title);
       const derivedPhotos = activityPhotos(activity);
-      const current = byTitle.get(activity.title) || { title: activity.title, cover_url: null, count: 0 };
-      byTitle.set(activity.title, {
+      const current = byTitle.get(title) || { title, cover_url: null, count: 0 };
+      byTitle.set(title, {
         ...current,
         cover_url: current.cover_url || activityPhotosInGallery[0]?.image_url || derivedPhotos[0]?.image_url,
         count: Math.max(current.count, activityPhotosInGallery.length, derivedPhotos.length),
@@ -103,7 +112,21 @@ export function GalleryBrowser({
   }, [activeCategory, categories]);
 
   const visiblePhotos = activeCategory === GALLERY_CATEGORY_ACTIVITY && activeAlbum
-    ? categoryPhotos.filter((photo) => photo.album === activeAlbum)
+    ? (() => {
+        const albumPhotos = categoryPhotos.filter(
+          (photo) => activityAlbumTitle(photo.album) === activeAlbum
+        );
+        const selectedActivity = activities.find(
+          (activity) => activityAlbumTitle(activity.title) === activeAlbum
+        );
+        const derivedPhotos = selectedActivity ? activityPhotos(selectedActivity) : [];
+        const byUrl = new Set<string>();
+        return [...albumPhotos, ...derivedPhotos].filter((photo) => {
+          if (byUrl.has(photo.image_url)) return false;
+          byUrl.add(photo.image_url);
+          return true;
+        });
+      })()
     : categoryPhotos;
 
   function selectCategory(category: string) {
