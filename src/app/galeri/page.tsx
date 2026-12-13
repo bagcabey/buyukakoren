@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Camera, Images } from "lucide-react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { GalleryBrowser } from "@/components/GalleryBrowser";
+import { GalleryLightbox } from "@/components/GalleryLightbox";
 import { PageBlocksRenderer } from "@/components/PageBlocksRenderer";
 import { buildPageMetadata } from "@/lib/seo";
 import { getAllStoreData, getPageBySlug } from "@/lib/store";
@@ -78,15 +78,7 @@ export default async function GaleriPage() {
         </div>
       )}
 
-      <GalleryBrowser
-        photos={photos}
-        activities={data.posts.filter((post) => post.category === "faaliyet" || post.project_status)}
-        definedAlbums={data.site_settings.gallery_albums || []}
-        customCategories={[
-          ...(data.site_settings.custom_gallery_categories || []),
-          ...(data.site_settings.custom_gallery_albums || []),
-        ]}
-      />
+      <GalleryLightbox photos={photos} />
 
       {page && bottomBlocks.length > 0 ? (
         <div className="mt-10">

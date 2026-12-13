@@ -11,7 +11,6 @@ export interface ImageAttribution {
 }
 
 export interface PostExtraImage {
-  id?: string;
   image_url: string;
   title: string;
   description?: string;
@@ -19,7 +18,6 @@ export interface PostExtraImage {
   license?: string;
   license_url?: string;
   source_url?: string;
-  sort_order?: number;
 }
 
 export interface Post {
@@ -67,7 +65,6 @@ export interface GalleryPhoto {
   id: string;
   title: string;
   album: string;
-  category?: string | null;
   image_url: string;
   image_alt?: string | null;
   taken_year?: string | null;
@@ -79,51 +76,12 @@ export interface GalleryPhoto {
   created_at: string;
 }
 
-export type BoardGroup =
-  | "yonetim_asil"
-  | "yonetim_yedek"
-  | "denetim_asil"
-  | "denetim_yedek";
-
-export interface GalleryAlbum {
-  id: string;
-  title: string;
-  category: string;
-  cover_url?: string | null;
-  display_order: number;
-}
-
-export interface GeneralAssemblyMemberLists {
-  yonetim_asil: string[];
-  yonetim_yedek: string[];
-  denetim_asil: string[];
-  denetim_yedek: string[];
-}
-
-export interface GeneralAssemblyDocument {
-  id: string;
-  name: string;
-  url: string;
-  mime_type?: string | null;
-}
-
-export interface GeneralAssembly {
-  id: string;
-  title: string;
-  date?: string | null;
-  description?: string | null;
-  member_lists: GeneralAssemblyMemberLists;
-  documents: GeneralAssemblyDocument[];
-  display_order: number;
-}
-
 export interface BoardMember {
   id: string;
   full_name: string;
-  role?: string | null;
+  role: string;
   bio?: string | null;
   photo_url?: string | null;
-  group?: BoardGroup;
   display_order: number;
 }
 
@@ -166,8 +124,6 @@ export interface SiteSettings {
   tax_office?: string | null;
   custom_post_categories?: string[];
   custom_gallery_albums?: string[];
-  custom_gallery_categories?: string[];
-  gallery_albums?: GalleryAlbum[];
   nav_items?: NavItem[];
   footer_description?: string | null;
   footer_links?: NavItem[];
@@ -205,8 +161,7 @@ export type PageBlockType =
   | "contact_card"
   | "map"
   | "iban_card"
-  | "board_members"
-  | "general_assemblies";
+  | "board_members";
 
 export interface PageBlockStyle {
   fontFamily?: "sans" | "serif" | "mono";
@@ -286,7 +241,6 @@ export interface StoreData {
   condolences: Condolence[];
   gallery_photos: GalleryPhoto[];
   board_members: BoardMember[];
-  general_assemblies: GeneralAssembly[];
   site_settings: SiteSettings;
   contact_messages: ContactMessage[];
   pages?: PageConfig[];

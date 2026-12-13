@@ -53,7 +53,6 @@ const BUILTIN_EDITABLE_SLUGS = new Set([
   "/",
   "/koyumuz",
   "/dernek",
-  "/soyumuz",
   "/duyurular",
   "/faaliyetler",
   "/taziye",

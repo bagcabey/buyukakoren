@@ -19,23 +19,12 @@ import {
 import { normalizeCondolence } from "./condolence";
 import { isValidTurkishIban, slugifyTR } from "./format";
 import { CATALOG_GALLERY_PHOTOS } from "./katalog";
-import {
-  GALLERY_CATEGORY_ACTIVITY,
-  GALLERY_CATEGORY_ASSOCIATION,
-  GALLERY_CATEGORY_VILLAGE,
-  getGalleryCategory,
-} from "./gallery";
 import { DEFAULT_NAV_ITEMS, INITIAL_STORE_DATA } from "./seed";
 import {
   BoardMember,
-  BoardGroup,
   Condolence,
   ContactMessage,
-  GeneralAssembly,
-  GeneralAssemblyDocument,
-  GeneralAssemblyMemberLists,
   GalleryPhoto,
-  NavItem,
   PageBlock,
   PageConfig,
   PageRevision,
@@ -89,157 +78,6 @@ function cloneInitial(): StoreData {
   return JSON.parse(JSON.stringify(INITIAL_STORE_DATA)) as StoreData;
 }
 
-const BOARD_GROUPS: BoardGroup[] = [
-  "yonetim_asil",
-  "yonetim_yedek",
-  "denetim_asil",
-  "denetim_yedek",
-];
-
-function normalizeBoardGroup(member: Partial<BoardMember>): BoardGroup {
-  if (member.group && BOARD_GROUPS.includes(member.group)) return member.group;
-  const role = `${member.role || ""} ${member.full_name || ""}`.toLocaleLowerCase("tr-TR");
-  if (role.includes("denetim") && role.includes("yedek")) return "denetim_yedek";
-  if (role.includes("denetim")) return "denetim_asil";
-  if (role.includes("yedek")) return "yonetim_yedek";
-  return "yonetim_asil";
-}
-
-function normalizeBoardMember(member: Partial<BoardMember>, index: number): BoardMember {
-  return {
-    id: typeof member.id === "string" && member.id ? member.id : `bm-${Date.now()}-${index}`,
-    full_name: typeof member.full_name === "string" ? member.full_name.trim() : "",
-    role: typeof member.role === "string" ? member.role.trim() : "",
-    bio: typeof member.bio === "string" ? member.bio : null,
-    photo_url: typeof member.photo_url === "string" ? member.photo_url : null,
-    group: normalizeBoardGroup(member),
-    display_order:
-      typeof member.display_order === "number" && Number.isFinite(member.display_order)
-        ? member.display_order
-        : index + 1,
-  };
-}
-
-function normalizeNavItems(rawItems: unknown): NavItem[] {
-  const existing = Array.isArray(rawItems)
-    ? (rawItems.filter((item): item is NavItem => Boolean(item && typeof item === "object")) as NavItem[])
-    : [];
-  const byHref = new Map<string, NavItem>();
-  for (const item of existing) {
-    if (typeof item.href !== "string") continue;
-    const href = item.href.trim() || "/";
-    if (!byHref.has(href)) byHref.set(href, item);
-  }
-
-  const canonical = DEFAULT_NAV_ITEMS.map((defaultItem, index) => {
-    const found = byHref.get(defaultItem.href);
-    return {
-      ...defaultItem,
-      ...found,
-      id: found?.id || defaultItem.id,
-      label: defaultItem.label,
-      href: defaultItem.href,
-      visible: found?.visible !== false,
-      order: index + 1,
-    };
-  });
-  const canonicalHrefs = new Set(canonical.map((item) => item.href));
-  const custom = existing
-    .filter((item) => typeof item.href === "string" && !canonicalHrefs.has(item.href.trim()))
-    .map((item, index) => ({ ...item, order: canonical.length + index + 1 }));
-  return [...canonical, ...custom];
-}
-
-function normalizeAssemblyMemberLists(raw: unknown): GeneralAssemblyMemberLists {
-  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const toNames = (value: unknown): string[] =>
-    Array.isArray(value)
-      ? value.filter((name): name is string => typeof name === "string" && name.trim().length > 0).map((name) => name.trim())
-      : typeof value === "string"
-        ? value.split(/\r?\n|,/).map((name) => name.trim()).filter(Boolean)
-        : [];
-  return {
-    yonetim_asil: toNames(source.yonetim_asil ?? source.yonetimAsil ?? source.management_primary),
-    yonetim_yedek: toNames(source.yonetim_yedek ?? source.yonetimYedek ?? source.management_substitute),
-    denetim_asil: toNames(source.denetim_asil ?? source.denetimAsil ?? source.audit_primary),
-    denetim_yedek: toNames(source.denetim_yedek ?? source.denetimYedek ?? source.audit_substitute),
-  };
-}
-
-function normalizeAssemblyDocuments(raw: unknown): GeneralAssemblyDocument[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((doc): doc is Record<string, unknown> => Boolean(doc && typeof doc === "object"))
-    .map((doc, index) => ({
-      id: typeof doc.id === "string" && doc.id ? doc.id : `assembly-doc-${Date.now()}-${index}`,
-      name: typeof doc.name === "string" && doc.name ? doc.name : "Genel kurul belgesi",
-      url: typeof doc.url === "string" ? doc.url : typeof doc.image_url === "string" ? doc.image_url : "",
-      mime_type: typeof doc.mime_type === "string" ? doc.mime_type : typeof doc.mime === "string" ? doc.mime : null,
-    }))
-    .filter((doc) => doc.url.trim().length > 0);
-}
-
-function normalizeAssemblies(raw: unknown): GeneralAssembly[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
-    .map((item, index) => ({
-      id: typeof item.id === "string" && item.id ? item.id : `assembly-${Date.now()}-${index}`,
-      title: typeof item.title === "string" ? item.title.trim() : "",
-      date: typeof item.date === "string" ? item.date.trim() : null,
-      description: typeof item.description === "string" ? item.description : null,
-      member_lists: normalizeAssemblyMemberLists(item.member_lists ?? item.members),
-      documents: normalizeAssemblyDocuments(item.documents ?? item.belgeler),
-      display_order:
-        typeof item.display_order === "number" && Number.isFinite(item.display_order)
-          ? item.display_order
-          : index + 1,
-    }))
-    .filter((item) => item.title.length > 0)
-    .sort((a, b) => a.display_order - b.display_order)
-    .map((item, index) => ({ ...item, display_order: index + 1 }));
-}
-
-function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): GalleryPhoto {
-  const rawCategory = getGalleryCategory({ album: photo.album || "", category: photo.category });
-  const category = rawCategory === "Dernek Faaliyetleri"
-    ? GALLERY_CATEGORY_ASSOCIATION
-    : rawCategory === "Faaliyet"
-      ? GALLERY_CATEGORY_ACTIVITY
-      : rawCategory || GALLERY_CATEGORY_VILLAGE;
-  return {
-    id: typeof photo.id === "string" && photo.id ? photo.id : `gal-${Date.now()}-${index}`,
-    title: typeof photo.title === "string" ? photo.title : "Köyümüzden Kare",
-    album: typeof photo.album === "string" && photo.album ? photo.album : category,
-    category,
-    image_url: typeof photo.image_url === "string" ? photo.image_url : "",
-    image_alt: typeof photo.image_alt === "string" ? photo.image_alt : null,
-    taken_year: typeof photo.taken_year === "string" ? photo.taken_year : null,
-    description: typeof photo.description === "string" ? photo.description : null,
-    attribution_author: typeof photo.attribution_author === "string" ? photo.attribution_author : null,
-    attribution_license: typeof photo.attribution_license === "string" ? photo.attribution_license : null,
-    attribution_url: typeof photo.attribution_url === "string" ? photo.attribution_url : null,
-    source_url: typeof photo.source_url === "string" ? photo.source_url : null,
-    created_at: typeof photo.created_at === "string" ? photo.created_at : new Date().toISOString(),
-  };
-}
-
-function normalizeCustomTabs(raw: unknown): unknown[] {
-  if (!Array.isArray(raw)) return [];
-  const placeholder = /birinci sekme içerik başlığı|bu sekmeye ait detaylı açıklama metnini|2\. sekme başlığı|özel bilgi sekmeleri|sekme başlığı|detaylı açıklama metnini/i;
-  return raw
-    .filter((tab): tab is Record<string, unknown> => Boolean(tab && typeof tab === "object"))
-    .map((tab) => {
-      const text = [tab.label, tab.title, tab.content].filter((value) => typeof value === "string").join(" ");
-      if (!placeholder.test(text)) return tab;
-      const hasImage = typeof tab.image_url === "string" && tab.image_url.trim().length > 0;
-      return hasImage
-        ? { ...tab, label: "Görsel", title: "", content: "", badge: "" }
-        : null;
-    })
-    .filter((tab): tab is Record<string, unknown> => tab !== null);
-}
-
 function sanitizePageBlocks(
   rawBlocks: PageBlock[],
   defaultBlocks: PageBlock[],
@@ -266,10 +104,6 @@ function sanitizePageBlocks(
           }
         : rawData;
     const imgUrl = typeof d.image_url === "string" ? d.image_url : "";
-    const withCleanTabs =
-      blk.type === "custom_tabs" && Array.isArray(d.tabs)
-        ? { ...d, tabs: normalizeCustomTabs(d.tabs) }
-        : d;
     if (imgUrl && legacyKoyRe.test(imgUrl)) {
       const defMatch = defById.get(blk.id);
       const fallbackUrl =
@@ -279,12 +113,12 @@ function sanitizePageBlocks(
       return {
         ...blk,
         data: {
-          ...withCleanTabs,
+          ...d,
           image_url: fallbackUrl,
         },
       };
     }
-    return withCleanTabs === rawData ? blk : { ...blk, data: withCleanTabs };
+    return d === rawData ? blk : { ...blk, data: d };
   });
 
   if (needsCatalogMigration) {
@@ -301,25 +135,6 @@ function sanitizePageBlocks(
   }
 
   return updated;
-}
-
-function placeBoardBlockFirst(page: PageConfig, defaultPage?: PageConfig): PageConfig {
-  const blocks = Array.isArray(page.blocks) ? [...page.blocks] : [];
-  const boardBlock = blocks.find((block) => block.type === "board_members");
-  if (!boardBlock) {
-    const defaultBoard = defaultPage?.blocks?.find((block) => block.type === "board_members");
-    if (defaultBoard) blocks.push(defaultBoard);
-  }
-  const currentBoard = blocks.find((block) => block.type === "board_members");
-  if (!currentBoard) return { ...page, blocks };
-  const withoutBoard = blocks.filter((block) => block.id !== currentBoard.id);
-  const heroIndex = withoutBoard.findIndex((block) => block.type === "hero");
-  const insertAt = heroIndex >= 0 ? heroIndex + 1 : 0;
-  withoutBoard.splice(insertAt, 0, { ...currentBoard, order: insertAt + 1 });
-  return {
-    ...page,
-    blocks: withoutBoard.map((block, index) => ({ ...block, order: index + 1 })),
-  };
 }
 
 function stripMuhtarFromPage(rp: PageConfig, defPage?: PageConfig): PageConfig {
@@ -375,11 +190,7 @@ function mergeDefaultPages(
       const blocks = Array.isArray(rp.blocks)
         ? sanitizePageBlocks(rp.blocks, defPage?.blocks || [], needsCatalogMigration)
         : defPage?.blocks || [];
-      const sanitized = stripMuhtarFromPage({ ...rp, blocks }, defPage);
-      bySlug.set(
-        rp.slug,
-        rp.slug === "/dernek" ? placeBoardBlockFirst(sanitized, defPage) : sanitized
-      );
+      bySlug.set(rp.slug, stripMuhtarFromPage({ ...rp, blocks }, defPage));
     }
   }
   return Array.from(bySlug.values());
@@ -424,13 +235,11 @@ function sanitizeLegacyPlaceholders(
     .filter((c) => !/örnek|panelden/i.test(c.deceased_name || ""))
     .map(normalizeCondolence);
 
-  const cleanBoard = boardMembers
-    .map((member, index) => normalizeBoardMember(member, index))
-    .filter(
-      (m) =>
-        Boolean(m.full_name?.trim()) &&
-        !/panelden|örnek/i.test(m.full_name || "")
-    );
+  const cleanBoard = boardMembers.filter(
+    (m) =>
+      Boolean(m.full_name?.trim()) &&
+      !/panelden|örnek/i.test(m.full_name || "")
+  );
 
   const legacyKoyRe = /\/images\/koy\//i;
   const needsCatalogMigration = !galleryPhotos.some((g) =>
@@ -497,7 +306,7 @@ function sanitizeLegacyPlaceholders(
     if (!g || !g.id) continue;
     if (seenGalleryIds.has(g.id)) continue;
     seenGalleryIds.add(g.id);
-    cleanGallery.push(normalizeGalleryPhoto(g, cleanGallery.length));
+    cleanGallery.push(g);
   }
 
   return {
@@ -536,7 +345,14 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   void _dropMukhtarName;
   void _dropMukhtarPhone;
   const rawSettings = restRawSettings as Partial<SiteSettings>;
-  const navItems = normalizeNavItems(rawSettings.nav_items);
+  const navItems =
+    Array.isArray(rawSettings.nav_items) && rawSettings.nav_items.length > 0
+      ? rawSettings.nav_items.map((item) =>
+          item && typeof item.label === "string" && /muhtar/i.test(item.label)
+            ? { ...item, label: "İletişim" }
+            : item
+        )
+      : defaults.site_settings.nav_items || DEFAULT_NAV_ITEMS;
 
   const hasCustomPhone =
     typeof rawSettings.association_phone === "string" &&
@@ -551,24 +367,6 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
       ? Boolean(rawSettings.show_association_phone)
       : true,
     nav_items: navItems,
-    gallery_albums: Array.isArray(rawSettings.gallery_albums)
-      ? rawSettings.gallery_albums
-          .filter((album) => Boolean(album && typeof album === "object"))
-          .map((album, index) => {
-            const rawAlbum = album as unknown as Record<string, unknown>;
-            return {
-            id: typeof rawAlbum.id === "string" && rawAlbum.id ? rawAlbum.id : `album-${Date.now()}-${index}`,
-            title: typeof rawAlbum.title === "string" ? rawAlbum.title.trim() : "",
-            category: typeof rawAlbum.category === "string" && rawAlbum.category ? rawAlbum.category : "Dernek Resimleri",
-            cover_url: typeof rawAlbum.cover_url === "string" ? rawAlbum.cover_url : null,
-            display_order:
-              typeof rawAlbum.display_order === "number" && Number.isFinite(rawAlbum.display_order)
-                ? rawAlbum.display_order
-                : index + 1,
-            };
-          })
-          .filter((album) => album.title.length > 0)
-      : defaults.site_settings.gallery_albums || [],
     ataturk_ribbon_visible: true,
     ataturk_ribbon_text:
       typeof rawSettings.ataturk_ribbon_text === "string"
@@ -591,9 +389,6 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
     condolences: cleaned.condolences,
     gallery_photos: cleaned.galleryPhotos,
     board_members: cleaned.boardMembers,
-    general_assemblies: normalizeAssemblies(
-      (raw as Partial<StoreData>).general_assemblies
-    ),
     site_settings: cleaned.settings,
     contact_messages: [], // PII asla genel state blob'unda saklanmaz
     pages: mergeDefaultPages(
@@ -891,12 +686,6 @@ export async function getAllStoreData(
     for (const r of [postsRes, condRes, galRes, boardRes, setRes]) {
       if (r.error) console.error("[supabase] okuma hatası:", r.error.message);
     }
-    const rawGalleryPhotos =
-      (galRes.data as GalleryPhoto[]) || INITIAL_STORE_DATA.gallery_photos;
-    const rawBoardMembers =
-      (boardRes.data as BoardMember[]) || INITIAL_STORE_DATA.board_members;
-    const rawSettings =
-      (setRes.data as SiteSettings) || INITIAL_STORE_DATA.site_settings;
     const posts = ((postsRes.data as Post[]) || []).filter((p) =>
       includePrivateAndDrafts ? true : isPostPubliclyVisible(p)
     );
@@ -910,17 +699,12 @@ export async function getAllStoreData(
       version: 1,
       posts,
       condolences,
-      gallery_photos: rawGalleryPhotos.map(normalizeGalleryPhoto),
-      board_members: rawBoardMembers
-        .map(normalizeBoardMember)
-        .filter((member) => Boolean(member.full_name.trim())),
-      general_assemblies: [],
+      gallery_photos:
+        (galRes.data as GalleryPhoto[]) || INITIAL_STORE_DATA.gallery_photos,
+      board_members:
+        (boardRes.data as BoardMember[]) || INITIAL_STORE_DATA.board_members,
       site_settings:
-        {
-          ...INITIAL_STORE_DATA.site_settings,
-          ...rawSettings,
-          nav_items: normalizeNavItems(rawSettings.nav_items),
-        },
+        (setRes.data as SiteSettings) || INITIAL_STORE_DATA.site_settings,
       contact_messages: contactMessages,
       pages: INITIAL_STORE_DATA.pages || [],
     };
@@ -1199,21 +983,11 @@ export async function createGalleryPhoto(
   const sb = getSupabaseAdmin();
   if (sb && !isBlobConfigured() && !isDbConfigured()) {
     const id = input.id || `gal-${Date.now()}`;
-    const { category: _category, ...legacyInput } = input;
-    let { data, error } = await sb
+    const { data, error } = await sb
       .from("gallery_photos")
       .upsert({ ...input, id, created_at: nowIso })
       .select()
       .single();
-    // Eski Supabase şemasında category kolonu olmayabilir. Yeni şema varsa
-    // kategoriyi sakla; yoksa albüm adı üzerinden geriye uyumlu kayda düş.
-    if (error && _category !== undefined) {
-      ({ data, error } = await sb
-        .from("gallery_photos")
-        .upsert({ ...legacyInput, id, created_at: nowIso })
-        .select()
-        .single());
-    }
     if (error) {
       console.error("[supabase] galeri kaydedilemedi:", error.message);
       throw new Error(`Fotoğraf kaydedilemedi: ${error.message}`);
@@ -1377,18 +1151,6 @@ export async function saveBoardMembers(
 ): Promise<BoardMember[]> {
   const updated = await updateSettingsAndBoard(undefined, members);
   return updated.board_members;
-}
-
-export async function saveGeneralAssemblies(
-  assemblies: GeneralAssembly[],
-  expectedVersion?: number
-): Promise<GeneralAssembly[]> {
-  const normalized = normalizeAssemblies(assemblies);
-  const updated = await mutateContentState(
-    (current) => ({ ...current, general_assemblies: normalized }),
-    expectedVersion
-  );
-  return updated.general_assemblies;
 }
 
 // ---------- PAGES (SAYFA TASARIMCISI) ----------

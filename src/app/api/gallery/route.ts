@@ -37,7 +37,6 @@ export async function POST(req: Request) {
       id?: string;
       title: string;
       album: string;
-      category?: string;
       image_url: string;
       image_alt?: string;
       taken_year?: string;
@@ -61,7 +60,6 @@ export async function POST(req: Request) {
         id: body.id,
         title: body.title.trim(),
         album: body.album?.trim() || "Yıldızeli ve Çevresi",
-        category: body.category?.trim() || undefined,
         image_url: body.image_url.trim(),
         image_alt: body.image_alt?.trim() || body.title.trim(),
         taken_year: body.taken_year?.trim() || null,

@@ -14,7 +14,6 @@ import {
   Megaphone,
   Menu,
   Phone,
-  Users,
   X,
 } from "lucide-react";
 import { Logo, TurkishFlagSvg } from "./Logo";
@@ -30,15 +29,14 @@ export interface NavbarExtraPage {
 
 const FALLBACK_NAV_LINKS: NavItem[] = [
   { id: "nav-home", href: "/", label: "Ana Sayfa", visible: true, order: 1 },
-  { id: "nav-association", href: "/dernek", label: "Derneğimiz", visible: true, order: 2 },
+  { id: "nav-posts", href: "/duyurular", label: "Duyuru & Haberler", visible: true, order: 2 },
   { id: "nav-activities", href: "/faaliyetler", label: "Faaliyetler", visible: true, order: 3 },
-  { id: "nav-lineage", href: "/soyumuz", label: "Soyumuz", visible: true, order: 4 },
+  { id: "nav-condolences", href: "/taziye", label: "Taziye", visible: true, order: 4 },
   { id: "nav-village", href: "/koyumuz", label: "Köyümüz", visible: true, order: 5 },
-  { id: "nav-posts", href: "/duyurular", label: "Duyurular", visible: true, order: 6 },
+  { id: "nav-association", href: "/dernek", label: "Derneğimiz", visible: true, order: 6 },
   { id: "nav-gallery", href: "/galeri", label: "Galeri", visible: true, order: 7 },
-  { id: "nav-condolences", href: "/taziye", label: "Taziye", visible: true, order: 8 },
-  { id: "nav-donate", href: "/bagis", label: "Bağış", visible: true, order: 9 },
-  { id: "nav-contact", href: "/iletisim", label: "İletişim", visible: true, order: 10 },
+  { id: "nav-donate", href: "/bagis", label: "Bağış", visible: true, order: 8 },
+  { id: "nav-contact", href: "/iletisim", label: "İletişim", visible: true, order: 9 },
 ];
 
 const MOBILE_GROUPS = [
@@ -205,22 +203,48 @@ export function Navbar({
       {open && (
         <div className="max-h-[calc(100vh-5.5rem)] overflow-y-auto border-t border-[#e6e5e0] bg-white px-4 py-4 shadow-lg lg:hidden">
           <div className="space-y-5">
-            <div>
-              <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-[#666560]">Ana Menü</p>
-              <div className="grid grid-cols-2 gap-2">
-                {visibleNavItems.map((item) => {
-                  const safeHref = sanitizeSafeUrl(item.href) || normalizeHref(item.href);
-                  const active = pathname === safeHref || (safeHref !== "/" && pathname.startsWith(safeHref));
-                  const Icon = safeHref === "/" ? Home : safeHref === "/dernek" ? Building2 : safeHref === "/faaliyetler" ? FileCheck2 : safeHref === "/soyumuz" ? Users : safeHref === "/koyumuz" ? MapPin : safeHref === "/duyurular" ? Megaphone : safeHref === "/galeri" ? Images : safeHref === "/taziye" ? HeartHandshake : safeHref === "/bagis" ? Landmark : Phone;
-                  return (
-                    <Link key={item.id} href={safeHref} onClick={() => setOpen(false)} className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[13px] font-medium transition-colors ${active ? "border-[#191919] bg-[#191919] text-white" : "border-[#e6e5e0] bg-[#fbfbfa] text-[#191919] hover:bg-[#f4f3ef]"}`}>
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-[#666560]"}`} />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
+            {MOBILE_GROUPS.map((group) => {
+              const filteredItems = group.items.filter(
+                (item) => !hiddenHrefs.has(normalizeHref(item.href))
+              );
+              if (filteredItems.length === 0) return null;
+              return (
+                <div key={group.title}>
+                  <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-[#666560]">
+                    {group.title}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {filteredItems.map((item) => {
+                      const safeHref =
+                        sanitizeSafeUrl(item.href) || normalizeHref(item.href);
+                      const active = item.exact
+                        ? pathname === safeHref
+                        : pathname.startsWith(safeHref);
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={safeHref}
+                          href={safeHref}
+                          onClick={() => setOpen(false)}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                            active
+                              ? "border-[#191919] bg-[#191919] text-white"
+                              : "border-[#e6e5e0] bg-[#fbfbfa] text-[#191919] hover:bg-[#f4f3ef]"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-white" : "text-[#666560]"
+                            }`}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
 
             {extraPages.length > 0 && (
               <div>

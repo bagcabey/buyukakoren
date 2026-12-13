@@ -635,13 +635,12 @@ export function PageDesignerTab({
     });
     const priorityOrder = [
       "/",
-      "/dernek",
-      "/faaliyetler",
-      "/soyumuz",
       "/koyumuz",
+      "/dernek",
       "/duyurular",
-      "/galeri",
       "/taziye",
+      "/faaliyetler",
+      "/galeri",
       "/bagis",
       "/iletisim",
     ];
@@ -1034,7 +1033,6 @@ export function PageDesignerTab({
     condolences: [],
     gallery_photos: galleryPhotos,
     board_members: [],
-    general_assemblies: [],
     contact_messages: [],
     pages: allPages,
     site_settings: {

@@ -220,10 +220,10 @@ export async function runTier1Tests(runner: TestRunner): Promise<void> {
     await runner.test("F5.1: MobileBottomNav source defines 5 primary bottom navigation routes", () => {
       const content = fs.readFileSync(path.resolve("src/components/MobileBottomNav.tsx"), "utf-8");
       expect(content).toContain('href: "/"');
-      expect(content).toContain('href: "/dernek"');
+      expect(content).toContain('href: "/duyurular"');
       expect(content).toContain('href: "/faaliyetler"');
-      expect(content).toContain('href: "/soyumuz"');
-      expect(content).toContain('href: "/koyumuz"');
+      expect(content).toContain('href: "/taziye"');
+      expect(content).toContain('href: "/galeri"');
     });
 
     await runner.test("F5.2: MobileBottomNav implements route masking check for /admin", () => {
