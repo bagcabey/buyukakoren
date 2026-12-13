@@ -14,7 +14,7 @@ import {
   isValidTurkishIban,
   STATUS_LABELS,
 } from "@/lib/format";
-import { GalleryPhoto, PageBlock, PageConfig, Post, StoreData } from "@/lib/types";
+import { PageBlock, PageConfig, Post, StoreData } from "@/lib/types";
 import { BoardGroup } from "@/lib/types";
 import Link from "next/link";
 import {
@@ -733,47 +733,6 @@ function BlockSection({
       const president = boardMembers.find((m) =>
         (m.role || "").toLowerCase().includes("başkan")
       );
-      const activityExtraImages =
-        pageSlug === "/faaliyetler" && Array.isArray(d.extra_images)
-          ? (d.extra_images as Record<string, unknown>[]).filter(
-              (item) => typeof item?.image_url === "string" && item.image_url.trim()
-            )
-          : [];
-      const activityGalleryPhotos: GalleryPhoto[] = [
-        ...(imageUrl
-          ? [
-              {
-                id: `${block.id}-cover`,
-                title: `${title} • Kapak`,
-                album: title,
-                category: "Faaliyet Resimleri",
-                image_url: imageUrl,
-                image_alt: imageAlt,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ]
-          : []),
-        ...activityExtraImages.map((item, index) => ({
-          id:
-            typeof item.id === "string" && item.id
-              ? item.id
-              : `${block.id}-photo-${index}`,
-          title:
-            typeof item.title === "string" && item.title.trim()
-              ? item.title
-              : title,
-          album: title,
-          category: "Faaliyet Resimleri",
-          image_url: String(item.image_url),
-          image_alt: typeof item.title === "string" ? item.title : title,
-          description: typeof item.description === "string" ? item.description : null,
-          attribution_author: typeof item.author === "string" ? item.author : null,
-          attribution_license: typeof item.license === "string" ? item.license : null,
-          attribution_url: typeof item.license_url === "string" ? item.license_url : null,
-          source_url: typeof item.source_url === "string" ? item.source_url : null,
-          created_at: "2026-01-01T00:00:00.000Z",
-        })),
-      ];
 
       return (
         <section
@@ -1072,18 +1031,6 @@ function BlockSection({
               )}
             </div>
           </div>
-          {activityGalleryPhotos.length > 0 && (
-            <div className="mt-6 border-t border-white/30 pt-5">
-              <p className="mb-2 text-xs font-semibold text-[#44433f]">
-                Faaliyet fotoğrafları ({activityGalleryPhotos.length})
-              </p>
-              <GalleryLightbox
-                photos={activityGalleryPhotos}
-                showAlbumTabs={false}
-                featuredFirst
-              />
-            </div>
-          )}
         </section>
       );
     }

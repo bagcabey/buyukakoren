@@ -45,11 +45,9 @@ import {
   PageBlock,
   PageBlockType,
   PageConfig,
-  PostExtraImage,
   PublishStatus,
   StoreData,
 } from "@/lib/types";
-import { GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
 import {
   BLOCK_TYPE_LABELS,
   extractBlockStyle,
@@ -624,15 +622,7 @@ export function PageDesignerTab({
   onPagesUpdated: (nextPages: PageConfig[], nextVersion?: number) => void;
   onRefreshAll?: () => Promise<void>;
   notify: (msg: string, err?: boolean) => void;
-  uploadFile: (
-    file: File,
-    opts?: {
-      addToGallery?: boolean;
-      title?: string;
-      album?: string;
-      category?: string;
-    }
-  ) => Promise<string | null>;
+  uploadFile: (file: File) => Promise<string | null>;
 }) {
   // Merge backend pages with core route fallbacks so ALL 9+ pages are always editable visually
   const allPages = useMemo(() => {
@@ -1393,7 +1383,6 @@ export function PageDesignerTab({
                     block={selectedBlock}
                     allPages={allPages}
                     galleryPhotos={galleryPhotos}
-                    isActivityPage={draftPage.slug === "/faaliyetler"}
                     onUpdate={(k, v) => updateBlockData(selectedBlock.id, k, v)}
                     onOpenPicker={(fieldKey, itemIndex) =>
                       setImagePickerTarget({
@@ -1765,7 +1754,6 @@ export function PageDesignerTab({
 function BlockContentInspector({
   block,
   allPages,
-  isActivityPage,
   onUpdate,
   onOpenPicker,
   uploadFile,
@@ -1773,18 +1761,9 @@ function BlockContentInspector({
   block: PageBlock;
   allPages: PageConfig[];
   galleryPhotos: GalleryPhoto[];
-  isActivityPage: boolean;
   onUpdate: (key: string, val: unknown) => void;
   onOpenPicker: (fieldKey: string, itemIndex?: number) => void;
-  uploadFile: (
-    file: File,
-    opts?: {
-      addToGallery?: boolean;
-      title?: string;
-      album?: string;
-      category?: string;
-    }
-  ) => Promise<string | null>;
+  uploadFile: (file: File) => Promise<string | null>;
 }) {
   const d = block.data || {};
   const bType = block.type as string;
@@ -1960,25 +1939,6 @@ function BlockContentInspector({
             </div>
           )}
         </div>
-      )}
-
-      {isActivityPage && bType === "hero" && (
-        <ActivityImagesEditor
-          title={str("title")}
-          coverUrl={str("image_url")}
-          images={
-            Array.isArray(d.extra_images)
-              ? (d.extra_images as PostExtraImage[])
-              : []
-          }
-          onImagesChange={(next) => onUpdate("extra_images", next)}
-          onCoverChange={(url, alt, nextImages) => {
-            onUpdate("image_url", url);
-            onUpdate("image_alt", alt);
-            onUpdate("extra_images", nextImages);
-          }}
-          uploadFile={uploadFile}
-        />
       )}
 
       {/* Rich Text / Image+Text Content Body */}
@@ -2236,113 +2196,6 @@ function BlockContentInspector({
           ]}
           onChange={(next) => onUpdate("items", next)}
         />
-      )}
-    </div>
-  );
-}
-
-function ActivityImagesEditor({
-  title,
-  coverUrl,
-  images,
-  onImagesChange,
-  onCoverChange,
-  uploadFile,
-}: {
-  title: string;
-  coverUrl: string;
-  images: PostExtraImage[];
-  onImagesChange: (images: PostExtraImage[]) => void;
-  onCoverChange: (url: string, alt: string, images: PostExtraImage[]) => void;
-  uploadFile: (
-    file: File,
-    opts?: {
-      addToGallery?: boolean;
-      title?: string;
-      album?: string;
-      category?: string;
-    }
-  ) => Promise<string | null>;
-}) {
-  async function addFiles(files: FileList | null) {
-    if (!files) return;
-    const nextImages = [...images];
-    for (const file of Array.from(files)) {
-      const photoTitle = title || file.name.replace(/\.[^/.]+$/, "");
-      const url = await uploadFile(file, {
-        addToGallery: true,
-        title: photoTitle,
-        album: title || "Faaliyet Resimleri",
-        category: GALLERY_CATEGORY_ACTIVITY,
-      });
-      if (!url) continue;
-      nextImages.push({
-        id: `activity-photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        image_url: url,
-        title: photoTitle,
-        sort_order: nextImages.length + 1,
-      });
-    }
-    onImagesChange(nextImages);
-  }
-
-  function makeCover(index: number) {
-    const selected = images[index];
-    if (!selected) return;
-    const oldCover = coverUrl
-      ? {
-          id: `activity-cover-${Date.now()}`,
-          image_url: coverUrl,
-          title: title || "Faaliyet kapağı",
-        }
-      : null;
-    const nextImages = images.filter((_, itemIndex) => itemIndex !== index);
-    onCoverChange(selected.image_url, selected.title || title, oldCover ? [oldCover, ...nextImages] : nextImages);
-  }
-
-  function moveImage(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= images.length) return;
-    const next = [...images];
-    [next[index], next[target]] = [next[target], next[index]];
-    onImagesChange(next.map((image, itemIndex) => ({ ...image, sort_order: itemIndex + 1 })));
-  }
-
-  return (
-    <div className="space-y-3 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-bold text-[#191919]">Faaliyet fotoğrafları</p>
-          <p className="mt-1 text-[11px] text-[#666560]">Çoklu yükleme, kapak seçimi, sıralama ve silme.</p>
-        </div>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#191919] px-3 py-2 text-[11px] font-semibold text-white">
-          <Upload className="h-3.5 w-3.5" />Toplu fotoğraf yükle
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => {
-              void addFiles(event.target.files);
-              event.currentTarget.value = "";
-            }}
-          />
-        </label>
-      </div>
-      {images.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          {images.map((image, index) => (
-            <div key={image.id || `${image.image_url}-${index}`} className="overflow-hidden rounded-lg border border-[#e6e5e0] bg-white">
-              <img src={image.image_url} alt={image.title || title} className="aspect-[16/10] w-full object-cover" />
-              <div className="flex flex-wrap gap-1 p-2">
-                <button type="button" onClick={() => makeCover(index)} className="rounded border border-[#e6e5e0] px-1.5 py-1 text-[10px] font-semibold">Kapak yap</button>
-                <button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0} className="rounded border border-[#e6e5e0] px-1.5 py-1 text-[10px] disabled:opacity-30">↑</button>
-                <button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} className="rounded border border-[#e6e5e0] px-1.5 py-1 text-[10px] disabled:opacity-30">↓</button>
-                <button type="button" onClick={() => onImagesChange(images.filter((_, itemIndex) => itemIndex !== index))} className="rounded border border-red-200 px-1.5 py-1 text-[10px] text-red-700">Sil</button>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

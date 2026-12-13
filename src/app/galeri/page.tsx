@@ -5,7 +5,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { GalleryBrowser } from "@/components/GalleryBrowser";
 import { PageBlocksRenderer } from "@/components/PageBlocksRenderer";
 import { buildPageMetadata } from "@/lib/seo";
-import { pageBlocksToActivities } from "@/lib/activity";
 import { getAllStoreData, getPageBySlug } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +28,6 @@ export default async function GaleriPage() {
     getAllStoreData(false),
   ]);
   const photos = data.gallery_photos;
-  const pageActivities = pageBlocksToActivities(page?.blocks || []);
 
   const orderedBlocks = [...(page?.blocks || [])]
     .filter((b) => b.visible !== false)
@@ -82,10 +80,7 @@ export default async function GaleriPage() {
 
       <GalleryBrowser
         photos={photos}
-        activities={[
-          ...data.posts.filter((post) => post.category === "faaliyet" || post.project_status),
-          ...pageActivities,
-        ]}
+        activities={data.posts.filter((post) => post.category === "faaliyet" || post.project_status)}
         definedAlbums={data.site_settings.gallery_albums || []}
         customCategories={[
           ...(data.site_settings.custom_gallery_categories || []),
