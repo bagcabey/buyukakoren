@@ -89,7 +89,6 @@ export default async function GaleriPage() {
         definedAlbums={data.site_settings.gallery_albums || []}
         customCategories={[
           ...(data.site_settings.custom_gallery_categories || []),
-          ...(data.site_settings.custom_gallery_albums || []),
         ]}
       />
 

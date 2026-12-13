@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Images } from "lucide-react";
 import { getGalleryCategory, DEFAULT_GALLERY_CATEGORIES, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
 import { GalleryAlbum, GalleryPhoto, Post } from "@/lib/types";
@@ -78,21 +78,29 @@ export function GalleryBrowser({
     for (const album of definedAlbums.filter((item) => item.category === GALLERY_CATEGORY_ACTIVITY)) {
       byTitle.set(album.title, { title: album.title, cover_url: album.cover_url, count: 0 });
     }
-    for (const activity of activities) {
-      const albumPhotos = activityPhotos(activity);
-      const current = byTitle.get(activity.title) || { title: activity.title, cover_url: null, count: 0 };
-      byTitle.set(activity.title, {
-        ...current,
-        cover_url: current.cover_url || albumPhotos[0]?.image_url,
-        count: Math.max(current.count, albumPhotos.length),
-      });
-    }
     for (const photo of categoryPhotos) {
       const current = byTitle.get(photo.album) || { title: photo.album, cover_url: null, count: 0 };
       byTitle.set(photo.album, { ...current, cover_url: current.cover_url || photo.image_url, count: current.count + 1 });
     }
-    return [...byTitle.values()];
+    for (const activity of activities) {
+      const activityPhotosInGallery = categoryPhotos.filter((photo) => photo.album === activity.title);
+      const derivedPhotos = activityPhotos(activity);
+      const current = byTitle.get(activity.title) || { title: activity.title, cover_url: null, count: 0 };
+      byTitle.set(activity.title, {
+        ...current,
+        cover_url: current.cover_url || activityPhotosInGallery[0]?.image_url || derivedPhotos[0]?.image_url,
+        count: Math.max(current.count, activityPhotosInGallery.length, derivedPhotos.length),
+      });
+    }
+    return [...byTitle.values()].sort((a, b) => a.title.localeCompare(b.title, "tr-TR"));
   }, [activeCategory, activities, categoryPhotos, definedAlbums]);
+
+  useEffect(() => {
+    if (activeCategory !== "Tümü" && !categories.includes(activeCategory)) {
+      setActiveCategory(categories[0] || DEFAULT_GALLERY_CATEGORIES[0]);
+      setActiveAlbum(null);
+    }
+  }, [activeCategory, categories]);
 
   const visiblePhotos = activeCategory === GALLERY_CATEGORY_ACTIVITY && activeAlbum
     ? categoryPhotos.filter((photo) => photo.album === activeAlbum)
