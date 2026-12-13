@@ -200,6 +200,13 @@ function normalizeAssemblies(raw: unknown): GeneralAssembly[] {
     .map((item, index) => ({ ...item, display_order: index + 1 }));
 }
 
+function firstArrayValue(source: Record<string, unknown>, keys: string[]): unknown[] | undefined {
+  for (const key of keys) {
+    if (Array.isArray(source[key])) return source[key] as unknown[];
+  }
+  return undefined;
+}
+
 function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): GalleryPhoto {
   const rawCategory = getGalleryCategory({ album: photo.album || "", category: photo.category });
   const category = rawCategory === "Dernek Faaliyetleri"
@@ -536,7 +543,15 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   void _dropMukhtarName;
   void _dropMukhtarPhone;
   const rawSettings = restRawSettings as Partial<SiteSettings>;
-  const navItems = normalizeNavItems(rawSettings.nav_items);
+  const rawRecord = raw as unknown as Record<string, unknown>;
+  const legacyPosts = firstArrayValue(rawRecord, ["posts", "articles", "news"]);
+  const legacyCondolences = firstArrayValue(rawRecord, ["condolences", "taziyeler", "deaths"]);
+  const legacyGallery = firstArrayValue(rawRecord, ["gallery_photos", "gallery", "photos"]);
+  const legacyBoard = firstArrayValue(rawRecord, ["board_members", "board", "management_board"]);
+  const legacyAssemblies = firstArrayValue(rawRecord, ["general_assemblies", "assemblies", "generalAssemblyMeetings"]);
+  const navItems = normalizeNavItems(
+    rawSettings.nav_items ?? rawSettingsObj.menu_items ?? rawSettingsObj.navigation
+  );
 
   const hasCustomPhone =
     typeof rawSettings.association_phone === "string" &&
@@ -577,10 +592,10 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   };
 
   const cleaned = sanitizeLegacyPlaceholders(
-    Array.isArray(raw.posts) ? raw.posts : defaults.posts,
-    Array.isArray(raw.condolences) ? raw.condolences : defaults.condolences,
-    Array.isArray(raw.board_members) ? raw.board_members : defaults.board_members,
-    Array.isArray(raw.gallery_photos) ? raw.gallery_photos : defaults.gallery_photos,
+    (legacyPosts as Post[] | undefined) ?? defaults.posts,
+    (legacyCondolences as Condolence[] | undefined) ?? defaults.condolences,
+    (legacyBoard as BoardMember[] | undefined) ?? defaults.board_members,
+    (legacyGallery as GalleryPhoto[] | undefined) ?? defaults.gallery_photos,
     mergedSettings
   );
 
@@ -591,9 +606,7 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
     condolences: cleaned.condolences,
     gallery_photos: cleaned.galleryPhotos,
     board_members: cleaned.boardMembers,
-    general_assemblies: normalizeAssemblies(
-      (raw as Partial<StoreData>).general_assemblies
-    ),
+    general_assemblies: normalizeAssemblies(legacyAssemblies),
     site_settings: cleaned.settings,
     contact_messages: [], // PII asla genel state blob'unda saklanmaz
     pages: mergeDefaultPages(
