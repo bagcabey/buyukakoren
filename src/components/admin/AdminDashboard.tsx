@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
-  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -34,11 +33,16 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  User,
   Users,
+  X,
 } from "lucide-react";
 import { formatDateTR, getCategoryLabel } from "@/lib/format";
-import { getGalleryCategory, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
+import { pageBlocksToActivities, activityAlbumTitle } from "@/lib/activity";
+import {
+  getGalleryCategory,
+  GALLERY_ALBUM_OTHER_ACTIVITY,
+  GALLERY_CATEGORY_ACTIVITY,
+} from "@/lib/gallery";
 import {
   AdminRole,
   BoardGroup,
@@ -63,6 +67,7 @@ import { MenuFooterTab } from "./MenuFooterTab";
 import { PageDesignerTab } from "./PageDesignerTab";
 import { UsersAuditTab } from "./UsersAuditTab";
 import { GeneralAssembliesEditor } from "./GeneralAssembliesEditor";
+import { AdminMediaUploader } from "./AdminMediaUploader";
 
 type TabKey =
   | "posts"
@@ -74,6 +79,37 @@ type TabKey =
   | "settings"
   | "messages"
   | "users";
+
+type AdminMenuItem = {
+  key: string;
+  label: string;
+  description: string;
+  tab: TabKey;
+  targetPageSlug?: string;
+};
+
+const ADMIN_MENU_GROUPS: Array<{ title: string; items: AdminMenuItem[] }> = [
+  {
+    title: "Site bölümleri",
+    items: [
+      { key: "home", label: "Ana Sayfa", description: "Ana sayfa bölümlerini ve manşeti düzenleyin.", tab: "pages", targetPageSlug: "/" },
+      { key: "association", label: "Derneğimiz", description: "Yönetim kurulunu ve kurum bilgilerini yönetin.", tab: "settings" },
+      { key: "assembly", label: "Genel Kurul", description: "Toplantı, kurul listesi ve belgeleri yönetin.", tab: "meetings" },
+      { key: "activities", label: "Faaliyetler", description: "Faaliyet raporu ve fotoğraflarını yönetin.", tab: "posts" },
+      { key: "announcements", label: "Duyurular", description: "Duyuru ve haberleri yayınlayın.", tab: "posts" },
+      { key: "gallery", label: "Galeri", description: "Albüm ve fotoğrafları yönetin.", tab: "gallery" },
+      { key: "condolences", label: "Taziye", description: "Taziye ilanlarını yayınlayın veya kaldırın.", tab: "condolences" },
+      { key: "contact", label: "Bağış ve İletişim", description: "Bağış bilgileri ve ziyaretçi mesajlarını yönetin.", tab: "messages" },
+      { key: "menu", label: "Menü", description: "Site menüsünü ve alt bilgiyi sıralayın.", tab: "menu" },
+      { key: "settings", label: "Ayarlar", description: "Site bilgileri, SEO ve yönetim ayarlarını yönetin.", tab: "settings" },
+    ],
+  },
+];
+
+const ADMIN_ADVANCED_ITEMS: AdminMenuItem[] = [
+  { key: "designer", label: "Sayfa tasarımcısı", description: "Gelişmiş blok ve sayfa düzenleme araçları.", tab: "pages", targetPageSlug: "/" },
+  { key: "users", label: "Kullanıcılar ve kayıtlar", description: "Kullanıcı hesapları ve denetim kayıtları.", tab: "users" },
+];
 
 const DEFAULT_POST_CATEGORIES = ["duyuru", "haber", "aciklama", "faaliyet"];
 const DEFAULT_GALLERY_CATEGORIES = [
@@ -206,6 +242,10 @@ export function AdminDashboard({
   );
   const [tab, setTab] = useState<TabKey>("posts");
   const [targetPageSlug, setTargetPageSlug] = useState<string>("/");
+  const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
+  const [activeMenuKey, setActiveMenuKey] = useState<string>("announcements");
+  const [missingChecklistDismissed, setMissingChecklistDismissed] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [mobileFormOpen, setMobileFormOpen] = useState<{
     posts: boolean;
     condolences: boolean;
@@ -216,9 +256,41 @@ export function AdminDashboard({
   );
   const [refreshingMessages, setRefreshingMessages] = useState(false);
 
+  useEffect(() => {
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = "Kaydedilmemiş değişiklikleriniz var.";
+    }
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [hasUnsavedChanges]);
+
+  function markUnsavedChange(event: React.FormEvent) {
+    const target = event.target as HTMLElement;
+    if (
+      target.matches(
+        "input[type='text'], input[type='email'], input[type='url'], input[type='datetime-local'], input[type='file'], textarea, select"
+      )
+    ) {
+      setHasUnsavedChanges(true);
+    }
+  }
+
   function openVisualPageEditor(slug: string) {
     setTargetPageSlug(slug);
     setTab("pages");
+    const pageMenuKey = slug === "/" ? "home" : slug === "/dernek" ? "association" : undefined;
+    if (pageMenuKey) setActiveMenuKey(pageMenuKey);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function selectAdminMenuItem(item: AdminMenuItem) {
+    setActiveMenuKey(item.key);
+    setTab(item.tab);
+    if (item.targetPageSlug) setTargetPageSlug(item.targetPageSlug);
+    if (item.key === "activities") setPostFilter("faaliyet");
+    if (item.key === "announcements") setPostFilter("tumu");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -306,6 +378,7 @@ export function AdminDashboard({
     });
     if (s.site_settings) setSettingsForm(s.site_settings);
     if (Array.isArray(s.board_members)) setBoardForm(s.board_members);
+    setHasUnsavedChanges(false);
     router.refresh();
   }
 
@@ -730,21 +803,41 @@ export function AdminDashboard({
     new Set([
       ...DEFAULT_GALLERY_CATEGORIES,
       ...(data.site_settings.custom_gallery_categories || []),
-      ...(data.site_settings.custom_gallery_albums || []),
       ...data.gallery_photos.map((g) => getGalleryCategory(g)).filter(Boolean),
     ])
   );
   const activityAlbumOptions = Array.from(
     new Set([
-      ...data.posts.filter((post) => post.category === "faaliyet" || post.project_status).map((post) => post.title),
+      GALLERY_ALBUM_OTHER_ACTIVITY,
+      ...data.posts
+        .filter((post) => post.category === "faaliyet" || post.project_status)
+        .map((post) => activityAlbumTitle(post.title)),
+      ...pageBlocksToActivities(
+        data.pages?.find((page) => page.slug === "/faaliyetler")?.blocks || []
+      ).map((activity) => activityAlbumTitle(activity.title)),
       ...(data.site_settings.gallery_albums || [])
         .filter((album) => album.category === GALLERY_CATEGORY_ACTIVITY)
-        .map((album) => album.title),
+        .map((album) => activityAlbumTitle(album.title)),
       ...data.gallery_photos
         .filter((photo) => getGalleryCategory(photo) === GALLERY_CATEGORY_ACTIVITY)
-        .map((photo) => photo.album),
+        .map((photo) => activityAlbumTitle(photo.album)),
     ])
   );
+
+  function galleryAlbumOptions(category: string, currentAlbum?: string): string[] {
+    const values = [
+      category,
+      ...(category === GALLERY_CATEGORY_ACTIVITY ? activityAlbumOptions : []),
+      ...(data.site_settings.gallery_albums || [])
+        .filter((album) => album.category === category)
+        .map((album) => album.title),
+      ...data.gallery_photos
+        .filter((photo) => getGalleryCategory(photo) === category)
+        .map((photo) => photo.album),
+      currentAlbum || "",
+    ];
+    return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  }
 
   async function handleAddCustomCategory(kind: "post" | "gallery") {
     const raw = kind === "post" ? newPostCatInput : newGalAlbumInput;
@@ -752,7 +845,7 @@ export function AdminDashboard({
     if (!trimmed) return;
 
     const field =
-      kind === "post" ? "custom_post_categories" : "custom_gallery_albums";
+      kind === "post" ? "custom_post_categories" : "custom_gallery_categories";
     const existingList = kind === "post" ? postCategories : galleryCategories;
 
     const matched = existingList.find(
@@ -891,6 +984,31 @@ export function AdminDashboard({
       const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       handleConflictOrError(res, "Galeri fotoğrafı kaydedilemedi.", errJson);
     }
+  }
+
+  async function handleQuickGalleryUpdate(
+    photo: GalleryPhoto,
+    changes: Partial<Pick<GalleryPhoto, "category" | "album">>
+  ) {
+    const nextCategory = changes.category || getGalleryCategory(photo);
+    const nextAlbum = changes.album || photo.album || nextCategory;
+    const res = await fetch("/api/gallery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...photo,
+        category: nextCategory,
+        album: nextAlbum,
+        expected_version: storeVersion,
+      }),
+    });
+    if (res.ok) {
+      await refreshAll();
+      notify("Fotoğrafın kategori/albüm bilgisi güncellendi.");
+      return;
+    }
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    handleConflictOrError(res, "Fotoğrafın kategori/albüm bilgisi güncellenemedi.", errJson);
   }
 
   async function handleDeleteGallery(id: string) {
@@ -1047,8 +1165,15 @@ export function AdminDashboard({
     missingChecklist.push("Yönetim kurulu üyeleri");
   }
 
+  const allAdminMenuItems = [
+    ...ADMIN_MENU_GROUPS.flatMap((group) => group.items),
+    ...ADMIN_ADVANCED_ITEMS,
+  ];
+  const activeSection =
+    allAdminMenuItems.find((item) => item.key === activeMenuKey) || allAdminMenuItems[0];
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e6e5e0] pb-5">
         <div>
@@ -1063,6 +1188,11 @@ export function AdminDashboard({
           <Link
             href="/"
             target="_blank"
+            onClick={(event) => {
+              if (hasUnsavedChanges && !confirm("Kaydedilmemiş değişiklikleriniz var. Siteyi yine de açmak istiyor musunuz?")) {
+                event.preventDefault();
+              }
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-xs font-medium text-[#191919] hover:bg-[#fbfbfa]"
           >
             <ExternalLink className="h-3.5 w-3.5 text-[#666560]" />
@@ -1070,12 +1200,20 @@ export function AdminDashboard({
           </Link>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => {
+              if (hasUnsavedChanges && !confirm("Kaydedilmemiş değişiklikleriniz var. Çıkış yapmak istiyor musunuz?")) return;
+              void handleLogout();
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e5e0] bg-[#fbfbfa] px-3 py-2 text-xs font-medium text-[#191919] hover:bg-[#f4f3ef]"
           >
             <LogOut className="h-3.5 w-3.5" />
             Çıkış Yap
           </button>
+          {hasUnsavedChanges && (
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+              Kaydedilmedi
+            </span>
+          )}
         </div>
       </div>
 
@@ -1143,46 +1281,6 @@ export function AdminDashboard({
         </button>
       </div>
 
-      {/* Quick Visual Page Editor Launcher Bar */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dfd5] bg-gradient-to-r from-[#fff8f8] via-white to-[#fbfbfa] px-4 py-3 shadow-2xs">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#b5091a] text-white">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-[#191919] sm:text-sm">
-              Canlı Görsel Sayfa Düzenleyici (Kolay Tasarım Modu)
-            </p>
-            <p className="text-[11px] text-[#666560]">
-              Sitedeki herhangi bir sayfayı canlı görünüm üzerinde tıklayarak düzenleyin, fotoğraf değiştirin veya yeni bölüm/sekme ekleyin:
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { slug: "/", label: "Ana Sayfa" },
-            { slug: "/dernek", label: "Derneğimiz" },
-            { slug: "/faaliyetler", label: "Faaliyetler" },
-            { slug: "/soyumuz", label: "Soyumuz" },
-            { slug: "/koyumuz", label: "Köyümüz" },
-            { slug: "/duyurular", label: "Duyurular" },
-            { slug: "/galeri", label: "Galeri" },
-            { slug: "/taziye", label: "Cenaze / Taziye" },
-            { slug: "/bagis", label: "Bağış" },
-            { slug: "/iletisim", label: "İletişim" },
-          ].map((pg) => (
-            <button
-              key={pg.slug}
-              type="button"
-              onClick={() => openVisualPageEditor(pg.slug)}
-              className="rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1 text-xs font-semibold text-[#191919] shadow-2xs transition hover:border-[#b5091a] hover:bg-[#b5091a] hover:text-white"
-            >
-              ✏️ {pg.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {toast && (
         <div
           className={`mt-4 flex items-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-medium ${
@@ -1196,32 +1294,93 @@ export function AdminDashboard({
         </div>
       )}
 
-      {isManager && missingChecklist.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <div>
-              <p className="font-semibold">
-                Teslim Öncesi Eksik Kurumsal Bilgiler ({missingChecklist.length})
-              </p>
-              <p className="mt-0.5 text-amber-800">
-                Şu alanlar henüz tanımlanmadığı için ziyaretçi sayfalarında gizlenir:{" "}
-                {missingChecklist.join(", ")}.
-              </p>
-            </div>
-          </div>
+      {isManager && missingChecklist.length > 0 && !missingChecklistDismissed && (
+        <div className="mt-4 flex min-w-0 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+          <p className="min-w-0 flex-1 truncate">
+            <span className="font-semibold">Eksik kurumsal bilgiler ({missingChecklist.length}):</span>{" "}
+            {missingChecklist.join(", ")}
+          </p>
           <button
             type="button"
             onClick={() => setTab("settings")}
-            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
           >
-            Bilgileri Tamamla →
+            Ayarlara git
+          </button>
+          <button
+            type="button"
+            onClick={() => setMissingChecklistDismissed(true)}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-amber-800 hover:bg-amber-100"
+            aria-label="Eksik bilgi uyarısını kapat"
+            title="Kapat"
+          >
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div className="mt-6 border-b border-[#e6e5e0] pb-3">
+      <div className="mt-6 grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+        <aside className="min-w-0 rounded-2xl border border-[#e6e5e0] bg-[#fbfaf7] p-2 lg:sticky lg:top-24 lg:w-[240px] lg:p-3">
+          <div className="mb-3 border-b border-[#e6e5e0] px-2 pb-3">
+            <p className="text-xs font-bold text-[#191919]">Site yönetimi</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#666560]">İşinizi seçin; düzenleme alanı sağda açılır.</p>
+          </div>
+          <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto pb-1 lg:block lg:overflow-visible">
+            {ADMIN_MENU_GROUPS.map((group) => (
+              <div key={group.title} className="min-w-max lg:min-w-0">
+                <p className="hidden px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8882] lg:block">{group.title}</p>
+                <div className="flex gap-2 lg:block lg:space-y-1">
+                  {group.items.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => selectAdminMenuItem(item)}
+                      title={item.description}
+                      className={`flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors lg:min-h-11 lg:w-full ${
+                        item.key === activeMenuKey
+                          ? "bg-[#b5091a] text-white"
+                          : "text-[#3f3d39] hover:bg-white hover:text-[#b5091a]"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 border-t border-[#e6e5e0] pt-2 lg:mt-4 lg:pt-3">
+            <button
+              type="button"
+              onClick={() => setAdvancedMenuOpen((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold text-[#3f3d39] hover:bg-white"
+              aria-expanded={advancedMenuOpen}
+            >
+              <span>Gelişmiş</span>
+              {advancedMenuOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            {advancedMenuOpen && (
+              <div className="no-scrollbar mt-1 flex gap-2 overflow-x-auto border-l-2 border-[#e6e5e0] pl-2 lg:block lg:space-y-1 lg:overflow-visible">
+                {ADMIN_ADVANCED_ITEMS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => selectAdminMenuItem(item)}
+                    title={item.description}
+                    className={`flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold lg:w-full ${tab === item.tab ? "bg-[#f4e9e9] text-[#b5091a]" : "text-[#666560] hover:bg-white hover:text-[#191919]"}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <div className="min-w-0" onInput={markUnsavedChange} onChange={markUnsavedChange}>
+      <div className="hidden">
         {/* Mobile touch indicator and active tab hint */}
         <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[#666560] sm:hidden">
           <span className="flex items-center gap-1.5 font-medium">
@@ -1366,6 +1525,25 @@ export function AdminDashboard({
         </div>
       </div>
 
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6e5e0] bg-white p-4 shadow-sm sm:p-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#b5091a]">{activeSection.label}</p>
+          <p className="mt-1 text-sm text-[#666560]">{activeSection.description}</p>
+        </div>
+        {tab === "posts" && (
+          <button type="button" onClick={() => { resetPostForm(); setMobileFormOpen((current) => ({ ...current, posts: true })); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#b5091a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#8f1423]"><Plus className="h-4 w-4" />Ekle</button>
+        )}
+        {tab === "condolences" && (
+          <button type="button" onClick={() => { resetCondForm(); setMobileFormOpen((current) => ({ ...current, condolences: true })); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#b5091a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#8f1423]"><Plus className="h-4 w-4" />Ekle</button>
+        )}
+        {tab === "gallery" && (
+          <button type="button" onClick={() => { resetGalForm(); setMobileFormOpen((current) => ({ ...current, gallery: true })); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#b5091a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#8f1423]"><Plus className="h-4 w-4" />Ekle</button>
+        )}
+        {tab === "pages" && <button type="button" onClick={() => openVisualPageEditor(targetPageSlug)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#b5091a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#8f1423]"><Plus className="h-4 w-4" />Bölüm ekle</button>}
+        {tab === "messages" && <button type="button" onClick={() => void refreshMessages(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#e6e5e0] bg-[#fbfaf7] px-4 py-2.5 text-sm font-bold text-[#191919] hover:bg-white"><RefreshCw className="h-4 w-4" />Yenile</button>}
+      </div>
+
       {/* TAB 1: POSTS */}
       {tab === "posts" && (
         <div className="mt-6 space-y-5 sm:mt-8">
@@ -1394,7 +1572,7 @@ export function AdminDashboard({
             </div>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             <button
               type="button"
@@ -1940,7 +2118,7 @@ export function AdminDashboard({
             </button>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             <button
               type="button"
@@ -2309,7 +2487,7 @@ export function AdminDashboard({
 
       {/* TAB 3: GALLERY */}
       {tab === "gallery" && (
-        <div className="mt-6 grid gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-8">
+        <div className="mt-6 grid min-w-0 grid-cols-1 gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-8">
           <div className="space-y-4 lg:col-span-4">
             {/* Multi-file Batch Upload Component */}
             <BatchGalleryUploader
@@ -2588,6 +2766,57 @@ export function AdminDashboard({
                       </button>
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 gap-2 border-t border-[#e6e5e0] bg-[#fbfbfa] p-3 sm:grid-cols-2">
+                    <label className="text-[10px] font-semibold text-[#666560]">
+                      Kategori
+                      <select
+                        aria-label={`${g.title} kategorisi`}
+                        value={getGalleryCategory(g)}
+                        onChange={(event) => {
+                          const nextCategory = event.target.value;
+                          const currentAlbum = g.album || "";
+                          const nextAlbum =
+                            nextCategory === GALLERY_CATEGORY_ACTIVITY
+                              ? activityAlbumOptions.includes(currentAlbum)
+                                ? currentAlbum
+                                : GALLERY_ALBUM_OTHER_ACTIVITY
+                              : nextCategory;
+                          void handleQuickGalleryUpdate(g, {
+                            category: nextCategory,
+                            album: nextAlbum,
+                          });
+                        }}
+                        className="mt-1 w-full rounded-md border border-[#e6e5e0] bg-white px-2 py-1.5 text-xs font-medium text-[#191919]"
+                      >
+                        {galleryCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-[10px] font-semibold text-[#666560]">
+                      Albüm
+                      <select
+                        aria-label={`${g.title} albümü`}
+                        value={g.album || getGalleryCategory(g)}
+                        onChange={(event) =>
+                          void handleQuickGalleryUpdate(g, {
+                            album: event.target.value,
+                          })
+                        }
+                        className="mt-1 w-full rounded-md border border-[#e6e5e0] bg-white px-2 py-1.5 text-xs font-medium text-[#191919]"
+                      >
+                        {galleryAlbumOptions(getGalleryCategory(g), g.album).map(
+                          (album) => (
+                            <option key={album} value={album}>
+                              {album}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </label>
+                  </div>
                 </div>
               ))}
             </div>
@@ -2604,7 +2833,9 @@ export function AdminDashboard({
           onSaved={(assemblies, version) => {
             setData((prev) => ({ ...prev, general_assemblies: assemblies }));
             if (typeof version === "number") setStoreVersion(version);
+            setHasUnsavedChanges(false);
           }}
+          onDirty={() => setHasUnsavedChanges(true)}
         />
       )}
 
@@ -2930,9 +3161,10 @@ export function AdminDashboard({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            setBoardForm(boardForm.filter((x) => x.id !== m.id))
-                          }
+                          onClick={() => {
+                            if (!confirm("Bu kurul üyesini silmek istediğinize emin misiniz?")) return;
+                            setBoardForm(boardForm.filter((x) => x.id !== m.id));
+                          }}
                           className="rounded border border-[#e6e5e0] bg-white p-1 text-red-600 hover:bg-red-50"
                           title="Üyeyi Sil"
                         >
@@ -2944,54 +3176,31 @@ export function AdminDashboard({
                     {/* Member Details: Avatar + Inputs Grid */}
                     <div className="mt-3.5 grid gap-4 sm:grid-cols-12 sm:items-start">
                       {/* Avatar Photo Section */}
-                      <div className="flex flex-col items-center gap-2 sm:col-span-3">
-                        <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#e6e5e0] bg-white shadow-xs">
-                          {m.photo_url ? (
-                            <img
-                              src={m.photo_url}
-                              alt={m.full_name || "Üye"}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <User className="h-10 w-10 text-[#a8a7a0]" />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#e6e5e0] bg-white px-2 py-1 text-[11px] font-medium text-[#191919] hover:bg-[#f4f3ef]">
-                            <Camera className="h-3 w-3" />
-                            Fotoğraf
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={async (e) => {
-                                const f = e.target.files?.[0];
-                                if (f) {
-                                  const url = await uploadFile(f);
-                                  if (url) {
-                                    const next = [...boardForm];
-                                    next[idx] = { ...m, photo_url: url };
-                                    setBoardForm(next);
-                                  }
-                                }
-                              }}
-                            />
-                          </label>
-                          {m.photo_url && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = [...boardForm];
-                                next[idx] = { ...m, photo_url: "" };
-                                setBoardForm(next);
-                              }}
-                              className="rounded-md border border-red-200 bg-red-50 p-1 text-red-600 hover:bg-red-100"
-                              title="Fotoğrafı Kaldır"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
+                      <div className="sm:col-span-3">
+                        <AdminMediaUploader
+                          value={
+                            m.photo_url
+                              ? [
+                                  {
+                                    id: `board-photo-${m.id}`,
+                                    name: `${m.full_name || "Üye"} fotoğrafı`,
+                                    url: m.photo_url,
+                                    mime_type: "image/*",
+                                  },
+                                ]
+                              : []
+                          }
+                          onChange={(items) => {
+                            const next = [...boardForm];
+                            next[idx] = { ...m, photo_url: items[0]?.url || "" };
+                            setBoardForm(next);
+                          }}
+                          uploadFile={(file) => uploadFile(file)}
+                          accept="image/*"
+                          label="Üye fotoğrafı"
+                          hint="İsteğe bağlı. Fotoğraf yoksa sitede baş harf görünür."
+                          emptyLabel="Bu üye için fotoğraf eklenmedi."
+                        />
                       </div>
 
                       {/* Member Form Inputs */}
@@ -3292,6 +3501,8 @@ export function AdminDashboard({
       {tab === "users" && (
         <UsersAuditTab currentUser={currentUser} notify={notify} />
       )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -88,19 +88,7 @@ export function ActivitiesExplorer({ activities }: { activities: Post[] }) {
           </div>
         ) : (
           filtered.map((item) => {
-            const activityPhotos: GalleryPhoto[] = [
-              ...(item.image_url
-                ? [{
-                    id: `${item.id}-cover`,
-                    title: `${item.title} • Kapak`,
-                    album: item.title,
-                    category: "Faaliyet Resimleri",
-                    image_url: item.image_url,
-                    image_alt: item.image_alt || item.title,
-                    created_at: item.created_at,
-                  }]
-                : []),
-              ...((item.extra_images || []).map((image, index) => ({
+            const activityPhotos: GalleryPhoto[] = (item.extra_images || []).map((image, index) => ({
                 id: image.id || `${item.id}-photo-${index}`,
                 title: image.title || item.title,
                 album: item.title,
@@ -113,8 +101,7 @@ export function ActivitiesExplorer({ activities }: { activities: Post[] }) {
                 attribution_url: image.license_url || null,
                 source_url: image.source_url || null,
                 created_at: item.created_at,
-              })) as GalleryPhoto[]),
-            ];
+              })) as GalleryPhoto[];
 
             return (
             <article

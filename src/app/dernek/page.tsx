@@ -39,13 +39,31 @@ export default async function DernekPage() {
       s.association_registry_no?.trim() ||
       s.tax_office?.trim()
   );
+  const orderedBlocks = [...(page.blocks || [])].sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0)
+  );
+  const boardIndex = orderedBlocks.findIndex((block) => block.type === "board_members");
+  const assemblyBoundary = boardIndex >= 0 ? boardIndex + 1 : Math.min(1, orderedBlocks.length);
+  const beforeAssemblies = orderedBlocks.slice(0, assemblyBoundary);
+  const afterAssemblies = orderedBlocks.slice(assemblyBoundary);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <JsonLd data={buildOrganizationJsonLd(s)} />
       <Breadcrumbs items={[{ name: "Derneğimiz & Yönetim", href: "/dernek" }]} />
-      <PageBlocksRenderer page={page} storeData={storeData} />
+      {beforeAssemblies.length > 0 && (
+        <PageBlocksRenderer
+          page={{ ...page, blocks: beforeAssemblies }}
+          storeData={storeData}
+        />
+      )}
       <GeneralAssembliesSection assemblies={storeData.general_assemblies || []} />
+      {afterAssemblies.length > 0 && (
+        <PageBlocksRenderer
+          page={{ ...page, blocks: afterAssemblies }}
+          storeData={storeData}
+        />
+      )}
 
       {hasOfficialDetails && (
         <section className="mt-10 rounded-2xl border border-[#e6e5e0] bg-[#fbfbfa] p-6 sm:p-8">

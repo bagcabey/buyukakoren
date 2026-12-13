@@ -1,5 +1,21 @@
 import { PageBlock, Post, PostExtraImage } from "./types";
 
+export function formatActivityTitle(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .split(" ")
+    .map((word) =>
+      word ? word.charAt(0).toLocaleUpperCase("tr-TR") + word.slice(1) : word
+    )
+    .join(" ");
+}
+
+export function activityAlbumTitle(value: string): string {
+  return formatActivityTitle(value) || "Faaliyet";
+}
+
 function textValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }

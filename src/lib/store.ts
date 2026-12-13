@@ -24,6 +24,7 @@ import {
   GALLERY_CATEGORY_ASSOCIATION,
   GALLERY_CATEGORY_VILLAGE,
   getGalleryCategory,
+  inferUploadedGalleryPlacement,
 } from "./gallery";
 import { DEFAULT_NAV_ITEMS, INITIAL_STORE_DATA } from "./seed";
 import {
@@ -181,7 +182,7 @@ function normalizeAssemblyDocuments(raw: unknown): GeneralAssemblyDocument[] {
 
 function normalizeAssemblies(raw: unknown): GeneralAssembly[] {
   if (!Array.isArray(raw)) return [];
-  return raw
+  const normalized = raw
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
     .map((item, index) => ({
       id: typeof item.id === "string" && item.id ? item.id : `assembly-${Date.now()}-${index}`,
@@ -197,11 +198,29 @@ function normalizeAssemblies(raw: unknown): GeneralAssembly[] {
     }))
     .filter((item) => item.title.length > 0)
     .sort((a, b) => a.display_order - b.display_order)
+    .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index)
     .map((item, index) => ({ ...item, display_order: index + 1 }));
+  return normalized;
+}
+
+function firstArrayValue(source: Record<string, unknown>, keys: string[]): unknown[] | undefined {
+  for (const key of keys) {
+    if (Array.isArray(source[key])) return source[key] as unknown[];
+  }
+  return undefined;
 }
 
 function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): GalleryPhoto {
-  const rawCategory = getGalleryCategory({ album: photo.album || "", category: photo.category });
+  const inferredPlacement = inferUploadedGalleryPlacement({
+    title: photo.title || "",
+    album: photo.album || "",
+    category: photo.category,
+    image_url: photo.image_url || "",
+  });
+  const normalizedAlbum = inferredPlacement?.album || photo.album || "";
+  const rawCategory =
+    inferredPlacement?.category ||
+    getGalleryCategory({ album: normalizedAlbum, category: photo.category });
   const category = rawCategory === "Dernek Faaliyetleri"
     ? GALLERY_CATEGORY_ASSOCIATION
     : rawCategory === "Faaliyet"
@@ -210,7 +229,7 @@ function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): Gal
   return {
     id: typeof photo.id === "string" && photo.id ? photo.id : `gal-${Date.now()}-${index}`,
     title: typeof photo.title === "string" ? photo.title : "Köyümüzden Kare",
-    album: typeof photo.album === "string" && photo.album ? photo.album : category,
+    album: typeof normalizedAlbum === "string" && normalizedAlbum ? normalizedAlbum : category,
     category,
     image_url: typeof photo.image_url === "string" ? photo.image_url : "",
     image_alt: typeof photo.image_alt === "string" ? photo.image_alt : null,
@@ -224,20 +243,54 @@ function normalizeGalleryPhoto(photo: Partial<GalleryPhoto>, index: number): Gal
   };
 }
 
+function normalizeTextForTemplateCheck(value: unknown): string {
+  return typeof value === "string"
+    ? value.replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR")
+    : "";
+}
+
+function isTemplateTab(tab: Record<string, unknown>): boolean {
+  const label = normalizeTextForTemplateCheck(tab.label);
+  const title = normalizeTextForTemplateCheck(tab.title);
+  const content = normalizeTextForTemplateCheck(tab.content);
+  const values = [label, title, content].filter(Boolean);
+  if (values.length === 0) return true;
+
+  const templateValues = new Set([
+    "sekme başlığı",
+    "1. sekme başlığı",
+    "2. sekme başlığı",
+    "birinci sekme içerik başlığı",
+    "ikinci sekme içerik başlığı",
+    "bu sekmeye ait detaylı açıklama metnini ve bilgileri buradan düzenleyebilirsiniz.",
+    "ikinci sekmenin içeriğini, duyurusunu veya fotoğrafını buradan değiştirebilirsiniz.",
+  ]);
+  return values.every((value) => templateValues.has(value));
+}
+
+function isLegacyGeneralAssemblyBlock(block: PageBlock): boolean {
+  const title = normalizeTextForTemplateCheck(block.data?.title);
+  return (
+    block.id === "blk-1796207883367-rldu" ||
+    title === "genel kurul toplantılarımız"
+  );
+}
+
+function isTemplateRichTextBlock(block: PageBlock): boolean {
+  const title = normalizeTextForTemplateCheck(block.data?.title);
+  const content = normalizeTextForTemplateCheck(block.data?.content);
+  return (
+    block.type === "rich_text" &&
+    title === "bölüm başlığı" &&
+    content === "## alt başlık metninizi buraya yazın."
+  );
+}
+
 function normalizeCustomTabs(raw: unknown): unknown[] {
   if (!Array.isArray(raw)) return [];
-  const placeholder = /birinci sekme içerik başlığı|bu sekmeye ait detaylı açıklama metnini|2\. sekme başlığı|özel bilgi sekmeleri|sekme başlığı|detaylı açıklama metnini/i;
   return raw
     .filter((tab): tab is Record<string, unknown> => Boolean(tab && typeof tab === "object"))
-    .map((tab) => {
-      const text = [tab.label, tab.title, tab.content].filter((value) => typeof value === "string").join(" ");
-      if (!placeholder.test(text)) return tab;
-      const hasImage = typeof tab.image_url === "string" && tab.image_url.trim().length > 0;
-      return hasImage
-        ? { ...tab, label: "Görsel", title: "", content: "", badge: "" }
-        : null;
-    })
-    .filter((tab): tab is Record<string, unknown> => tab !== null);
+    .filter((tab) => !isTemplateTab(tab));
 }
 
 function sanitizePageBlocks(
@@ -266,10 +319,19 @@ function sanitizePageBlocks(
           }
         : rawData;
     const imgUrl = typeof d.image_url === "string" ? d.image_url : "";
-    const withCleanTabs =
-      blk.type === "custom_tabs" && Array.isArray(d.tabs)
+    const isLegacyAssembly = blk.type === "custom_tabs" && isLegacyGeneralAssemblyBlock(blk);
+    const isTemplateCustomTabs =
+      blk.type === "custom_tabs" &&
+      (normalizeTextForTemplateCheck(d.title) === "özel bilgi sekmeleri" ||
+        (Array.isArray(d.tabs) && d.tabs.length > 0 &&
+          d.tabs.every((tab) => Boolean(tab && typeof tab === "object" && isTemplateTab(tab as Record<string, unknown>)))));
+    const cleanedTabs =
+      blk.type === "custom_tabs" && Array.isArray(d.tabs) && !isLegacyAssembly
         ? { ...d, tabs: normalizeCustomTabs(d.tabs) }
         : d;
+    const withCleanTabs = isLegacyAssembly || isTemplateCustomTabs
+      ? d
+      : cleanedTabs;
     if (imgUrl && legacyKoyRe.test(imgUrl)) {
       const defMatch = defById.get(blk.id);
       const fallbackUrl =
@@ -278,11 +340,15 @@ function sanitizePageBlocks(
           : "/images/katalog/01-koy-cevresi/01_kalekoy_kivsak_arasi_manzara.webp";
       return {
         ...blk,
+        visible: isLegacyAssembly || isTemplateCustomTabs ? false : blk.visible,
         data: {
           ...withCleanTabs,
           image_url: fallbackUrl,
         },
       };
+    }
+    if (isLegacyAssembly || isTemplateCustomTabs || isTemplateRichTextBlock({ ...blk, data: withCleanTabs })) {
+      return { ...blk, visible: false, data: withCleanTabs };
     }
     return withCleanTabs === rawData ? blk : { ...blk, data: withCleanTabs };
   });
@@ -301,6 +367,78 @@ function sanitizePageBlocks(
   }
 
   return updated;
+}
+
+function inferDocumentMimeType(url: string): string | null {
+  const cleanUrl = url.split("?")[0].toLocaleLowerCase("tr-TR");
+  if (cleanUrl.endsWith(".png")) return "image/png";
+  if (cleanUrl.endsWith(".jpg") || cleanUrl.endsWith(".jpeg")) return "image/jpeg";
+  if (cleanUrl.endsWith(".webp")) return "image/webp";
+  if (cleanUrl.endsWith(".gif")) return "image/gif";
+  if (cleanUrl.endsWith(".pdf")) return "application/pdf";
+  return null;
+}
+
+function migrateLegacyGeneralAssemblies(
+  pages: PageConfig[],
+  existingAssemblies: GeneralAssembly[]
+): { pages: PageConfig[]; assemblies: GeneralAssembly[] } {
+  const dernekPage = pages.find((page) => page.slug === "/dernek");
+  if (!dernekPage) return { pages, assemblies: existingAssemblies };
+
+  const existingById = new Map(existingAssemblies.map((assembly) => [assembly.id, assembly]));
+  const existingByDocumentUrl = new Map(
+    existingAssemblies.flatMap((assembly) =>
+      assembly.documents.map((document) => [document.url, assembly] as const)
+    )
+  );
+  const imported: GeneralAssembly[] = [];
+
+  for (const block of dernekPage.blocks || []) {
+    if (block.type !== "custom_tabs" || !isLegacyGeneralAssemblyBlock(block)) continue;
+    const tabs = Array.isArray(block.data?.tabs) ? block.data.tabs : [];
+    tabs.forEach((rawTab, tabIndex) => {
+      if (!rawTab || typeof rawTab !== "object") return;
+      const tab = rawTab as Record<string, unknown>;
+      const label = typeof tab.label === "string" ? tab.label.trim() : "";
+      const imageUrl = typeof tab.image_url === "string" ? tab.image_url.trim() : "";
+      if (!label || !imageUrl || isTemplateTab(tab)) return;
+
+      const id = `assembly-${block.id}-${typeof tab.id === "string" && tab.id ? tab.id : tabIndex + 1}`;
+      const existing = existingById.get(id) || existingByDocumentUrl.get(imageUrl);
+      if (existing) return;
+
+      const assembly: GeneralAssembly = {
+        id,
+        title: label,
+        date: null,
+        description: null,
+        member_lists: {
+          yonetim_asil: [],
+          yonetim_yedek: [],
+          denetim_asil: [],
+          denetim_yedek: [],
+        },
+        documents: [
+          {
+            id: `assembly-doc-${block.id}-${typeof tab.id === "string" && tab.id ? tab.id : tabIndex + 1}`,
+            name: label,
+            url: imageUrl,
+            mime_type: inferDocumentMimeType(imageUrl),
+          },
+        ],
+        display_order: imported.length + 1,
+      };
+      imported.push(assembly);
+      existingById.set(id, assembly);
+      existingByDocumentUrl.set(imageUrl, assembly);
+    });
+  }
+
+  return {
+    pages,
+    assemblies: normalizeAssemblies([...imported, ...existingAssemblies]),
+  };
 }
 
 function placeBoardBlockFirst(page: PageConfig, defaultPage?: PageConfig): PageConfig {
@@ -486,9 +624,19 @@ function sanitizeLegacyPlaceholders(
   const filteredGallery = galleryPhotos.filter(
     (g) => !legacyKoyRe.test(g.image_url || "")
   );
-  const rawGallery = needsCatalogMigration
-    ? [...filteredGallery, ...CATALOG_GALLERY_PHOTOS]
-    : filteredGallery;
+  // Canlı anlık görüntüleri kataloğun yalnız bir bölümünü taşıyabilir. Katalog
+  // kimliği bulunan tek bir kayıt var diye eksik köy manzaralarını atlamamak
+  // için yalnız eksik katalog fotoğraflarını tamamlarız; mevcut kayıtlar ve
+  // müdürün kategori seçimleri korunur.
+  const existingCatalogIds = new Set(
+    filteredGallery
+      .map((photo) => photo.id)
+      .filter((id): id is string => typeof id === "string" && id.startsWith("gal-kat-"))
+  );
+  const missingCatalogPhotos = CATALOG_GALLERY_PHOTOS.filter(
+    (photo) => !existingCatalogIds.has(photo.id)
+  );
+  const rawGallery = [...filteredGallery, ...missingCatalogPhotos];
 
   // Aynı ID'li galeri fotoğraflarını tekilleştir (en güncel kaydı koru)
   const seenGalleryIds = new Set<string>();
@@ -536,7 +684,15 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   void _dropMukhtarName;
   void _dropMukhtarPhone;
   const rawSettings = restRawSettings as Partial<SiteSettings>;
-  const navItems = normalizeNavItems(rawSettings.nav_items);
+  const rawRecord = raw as unknown as Record<string, unknown>;
+  const legacyPosts = firstArrayValue(rawRecord, ["posts", "articles", "news"]);
+  const legacyCondolences = firstArrayValue(rawRecord, ["condolences", "taziyeler", "deaths"]);
+  const legacyGallery = firstArrayValue(rawRecord, ["gallery_photos", "gallery", "photos"]);
+  const legacyBoard = firstArrayValue(rawRecord, ["board_members", "board", "management_board"]);
+  const legacyAssemblies = firstArrayValue(rawRecord, ["general_assemblies", "assemblies", "generalAssemblyMeetings"]);
+  const navItems = normalizeNavItems(
+    rawSettings.nav_items ?? rawSettingsObj.menu_items ?? rawSettingsObj.navigation
+  );
 
   const hasCustomPhone =
     typeof rawSettings.association_phone === "string" &&
@@ -577,11 +733,20 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   };
 
   const cleaned = sanitizeLegacyPlaceholders(
-    Array.isArray(raw.posts) ? raw.posts : defaults.posts,
-    Array.isArray(raw.condolences) ? raw.condolences : defaults.condolences,
-    Array.isArray(raw.board_members) ? raw.board_members : defaults.board_members,
-    Array.isArray(raw.gallery_photos) ? raw.gallery_photos : defaults.gallery_photos,
+    (legacyPosts as Post[] | undefined) ?? defaults.posts,
+    (legacyCondolences as Condolence[] | undefined) ?? defaults.condolences,
+    (legacyBoard as BoardMember[] | undefined) ?? defaults.board_members,
+    (legacyGallery as GalleryPhoto[] | undefined) ?? defaults.gallery_photos,
     mergedSettings
+  );
+  const normalizedPages = mergeDefaultPages(
+    raw.pages,
+    defaults.pages || [],
+    cleaned.needsCatalogMigration
+  );
+  const migratedPageData = migrateLegacyGeneralAssemblies(
+    normalizedPages,
+    normalizeAssemblies(legacyAssemblies)
   );
 
   return {
@@ -591,16 +756,10 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
     condolences: cleaned.condolences,
     gallery_photos: cleaned.galleryPhotos,
     board_members: cleaned.boardMembers,
-    general_assemblies: normalizeAssemblies(
-      (raw as Partial<StoreData>).general_assemblies
-    ),
+    general_assemblies: migratedPageData.assemblies,
     site_settings: cleaned.settings,
     contact_messages: [], // PII asla genel state blob'unda saklanmaz
-    pages: mergeDefaultPages(
-      raw.pages,
-      defaults.pages || [],
-      cleaned.needsCatalogMigration
-    ),
+    pages: migratedPageData.pages,
   };
 }
 
