@@ -4,14 +4,15 @@ import { NavItem, StoreData } from "./types";
 
 export const DEFAULT_NAV_ITEMS: NavItem[] = [
   { id: "nav-home", label: "Ana Sayfa", href: "/", visible: true, order: 1 },
-  { id: "nav-posts", label: "Duyuru & Haberler", href: "/duyurular", visible: true, order: 2 },
+  { id: "nav-association", label: "Derneğimiz", href: "/dernek", visible: true, order: 2 },
   { id: "nav-activities", label: "Faaliyetler", href: "/faaliyetler", visible: true, order: 3 },
-  { id: "nav-condolences", label: "Taziye", href: "/taziye", visible: true, order: 4 },
+  { id: "nav-lineage", label: "Soyumuz", href: "/soyumuz", visible: true, order: 4 },
   { id: "nav-village", label: "Köyümüz", href: "/koyumuz", visible: true, order: 5 },
-  { id: "nav-association", label: "Derneğimiz", href: "/dernek", visible: true, order: 6 },
+  { id: "nav-posts", label: "Duyurular", href: "/duyurular", visible: true, order: 6 },
   { id: "nav-gallery", label: "Galeri", href: "/galeri", visible: true, order: 7 },
-  { id: "nav-donate", label: "Bağış", href: "/bagis", visible: true, order: 8 },
-  { id: "nav-contact", label: "İletişim", href: "/iletisim", visible: true, order: 9 },
+  { id: "nav-condolences", label: "Taziye", href: "/taziye", visible: true, order: 8 },
+  { id: "nav-donate", label: "Bağış", href: "/bagis", visible: true, order: 9 },
+  { id: "nav-contact", label: "İletişim", href: "/iletisim", visible: true, order: 10 },
 ];
 
 export const INITIAL_STORE_DATA: StoreData = {
@@ -245,8 +246,10 @@ export const INITIAL_STORE_DATA: StoreData = {
       role: "Dernek Başkanı",
       bio: "Büyük Akören Köyü Yardımlaşma, Dayanışma ve Kalkınma Derneği Başkanı. 900 çam fidanı dikimi, mezarlık imece temizliği ve öğrencilere Sivas tarihi mekânlar kültür gezisi gibi toplum projelerinin koordinatörü.",
       display_order: 1,
+      group: "yonetim_asil",
     },
   ],
+  general_assemblies: [],
   site_settings: {
     association_name: "Büyük Akören Köyü Yardımlaşma, Dayanışma ve Kalkınma Derneği",
     hero_title: "Sivas Yıldızeli Büyük Akören Köyü Resmî Derneği",
@@ -264,6 +267,7 @@ export const INITIAL_STORE_DATA: StoreData = {
     founded_year: "",
     association_registry_no: "",
     tax_office: "",
+    gallery_albums: [],
     nav_items: DEFAULT_NAV_ITEMS,
     footer_description:
       "Büyük Akören Köyü Yardımlaşma, Dayanışma ve Kalkınma Derneği. Sivas ili Yıldızeli ilçesi Büyükakören Köyü sakinleri ve gurbetteki tüm hemşehrilerimiz için şeffaf duyuru, faaliyet ve dayanışma portalı.",

@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   FileCheck2,
-  HeartHandshake,
   Home,
-  Images,
-  Megaphone,
+  MapPin,
+  Users,
 } from "lucide-react";
 
 const BOTTOM_ITEMS = [
   { href: "/", label: "Ana Sayfa", icon: Home, exact: true },
-  { href: "/duyurular", label: "Duyurular", icon: Megaphone, exact: false },
+  { href: "/dernek", label: "Derneğimiz", icon: Building2, exact: false },
   { href: "/faaliyetler", label: "Faaliyetler", icon: FileCheck2, exact: false },
-  { href: "/taziye", label: "Taziye", icon: HeartHandshake, exact: false },
-  { href: "/galeri", label: "Galeri", icon: Images, exact: false },
+  { href: "/soyumuz", label: "Soyumuz", icon: Users, exact: false },
+  { href: "/koyumuz", label: "Köyümüz", icon: MapPin, exact: false },
 ];
 
 export function MobileBottomNav() {

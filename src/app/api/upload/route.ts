@@ -7,6 +7,7 @@ import { requireAdminAuth } from "@/lib/auth";
 import { isDbConfigured, saveMediaFile } from "@/lib/db";
 import { appendAuditLog } from "@/lib/security-store";
 import { createGalleryPhoto, getStoreVersion } from "@/lib/store";
+import { GALLERY_CATEGORY_VILLAGE } from "@/lib/gallery";
 import { GalleryPhoto } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -81,6 +82,9 @@ export async function POST(req: NextRequest) {
     const addToGallery =
       formData.get("addToGallery") === "1" ||
       formData.get("addToGallery") === "true";
+    const galleryCategory =
+      (formData.get("category") as string | null)?.trim() ||
+      GALLERY_CATEGORY_VILLAGE;
 
     if (!file) {
       return NextResponse.json({ error: "Dosya bulunamadı." }, { status: 400 });
@@ -193,6 +197,7 @@ export async function POST(req: NextRequest) {
       createdPhoto = await createGalleryPhoto({
         title,
         album: rawAlbum || "Köyümüzden Kareler",
+        category: galleryCategory,
         image_url: uploadedUrl,
         image_alt: title,
         taken_year: rawYear || String(new Date().getFullYear()),

@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
 } from "@/lib/format";
 import { PageBlock, PageConfig, Post, StoreData } from "@/lib/types";
+import { BoardGroup } from "@/lib/types";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -223,6 +224,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   faq: "Sıkça Sorulan Sorular",
   iban_card: "Dernek IBAN & Bağış Kartı",
   board_members: "Yönetim Kurulu Listesi",
+  general_assemblies: "Genel Kurul Toplantıları",
   contact_card: "İletişim Bilgileri & Form",
   map: "Konum Haritası",
 };
@@ -520,9 +522,17 @@ function CustomTabsSection({
     cta_href?: string;
   }>(d.tabs);
 
+  const visibleTabs = tabs.filter((tab) => {
+    const text = [tab.label, tab.title, tab.content]
+      .filter(Boolean)
+      .join(" ");
+    const placeholder = /birinci sekme içerik başlığı|bu sekmeye ait detaylı açıklama metnini|2\. sekme başlığı|özel bilgi sekmeleri|sekme başlığı|detaylı açıklama metnini/i;
+    return !placeholder.test(text) || Boolean(tab.image_url);
+  });
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const safeIndex = activeIndex < tabs.length ? activeIndex : 0;
-  const activeTab = tabs[safeIndex];
+  const safeIndex = activeIndex < visibleTabs.length ? activeIndex : 0;
+  const activeTab = visibleTabs[safeIndex];
 
   return (
     <section
@@ -562,7 +572,7 @@ function CustomTabsSection({
 
       {/* Tab Navigation Bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[#e6e5e0] pb-3">
-        {tabs.map((t, i) => {
+        {visibleTabs.map((t, i) => {
           const isActive = i === safeIndex;
           return (
             <button
@@ -721,7 +731,7 @@ function BlockSection({
             : [];
 
       const president = boardMembers.find((m) =>
-        m.role.toLowerCase().includes("başkan")
+        (m.role || "").toLowerCase().includes("başkan")
       );
 
       return (
@@ -2247,13 +2257,61 @@ function BlockSection({
         )
         .sort((a, b) => (a.display_order ?? 99) - (b.display_order ?? 99));
 
-      if (validMembers.length === 0 && !editable) {
-        return null;
-      }
-
       const eyebrow = asString(d.eyebrow, "Yönetim");
       const title = asString(d.title, "Yönetim Kurulu");
       const description = asString(d.description);
+
+      const groups: Array<{ key: BoardGroup; label: string }> = [
+        { key: "yonetim_asil", label: "Yönetim Kurulu (Asil)" },
+        { key: "yonetim_yedek", label: "Yönetim Kurulu (Yedek)" },
+        { key: "denetim_asil", label: "Denetim Kurulu (Asil)" },
+        { key: "denetim_yedek", label: "Denetim Kurulu (Yedek)" },
+      ];
+
+      const renderMemberCard = (member: (typeof validMembers)[number]) => {
+        const initials =
+          (member.full_name || "")
+            .split(" ")
+            .filter(Boolean)
+            .map((n) => n[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase() || "Ü";
+
+        return (
+          <div
+            key={member.id}
+            className="flex items-start gap-3 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-4"
+          >
+            {member.photo_url ? (
+              <img
+                src={member.photo_url}
+                alt={member.full_name}
+                className="h-14 w-14 shrink-0 rounded-full border border-[#e6e5e0] object-cover shadow-xs"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6e5e0] bg-[#f4f3ef] text-sm font-bold text-stone-700 shadow-xs">
+                {initials}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              {member.role?.trim() && (
+                <span className="inline-block rounded bg-white px-2.5 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-[#e6e5e0]">
+                  {member.role}
+                </span>
+              )}
+              <h3 className="mt-1.5 text-sm font-bold text-[#191919] sm:text-base">
+                {member.full_name}
+              </h3>
+              {member.bio && (
+                <p className="mt-1 text-xs leading-relaxed text-[#666560]">
+                  {member.bio}
+                </p>
+              )}
+            </div>
+          </div>
+        );
+      };
 
       return (
         <section
@@ -2278,46 +2336,25 @@ function BlockSection({
           {description && (
             <p className="mt-1.5 text-sm text-[#666560]">{description}</p>
           )}
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {validMembers.map((member) => {
-              const initials =
-                (member.full_name || "")
-                  .split(" ")
-                  .filter(Boolean)
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase() || "Ü";
-
+          <div className="mt-6 space-y-6">
+            {groups.map((group) => {
+              const members = validMembers.filter(
+                (member) => (member.group || "yonetim_asil") === group.key
+              );
               return (
-                <div
-                  key={member.id}
-                  className="flex items-start gap-4 rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-5"
-                >
-                  {member.photo_url ? (
-                    <img
-                      src={member.photo_url}
-                      alt={member.full_name}
-                      className="h-14 w-14 shrink-0 rounded-full border border-[#e6e5e0] object-cover shadow-xs"
-                    />
-                  ) : (
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6e5e0] bg-[#f4f3ef] text-sm font-bold text-stone-700 shadow-xs">
-                      {initials}
+                <div key={group.key}>
+                  <h3 className="text-sm font-bold text-[#191919] sm:text-base">
+                    {group.label}
+                  </h3>
+                  {members.length > 0 ? (
+                    <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      {members.map(renderMemberCard)}
                     </div>
+                  ) : (
+                    <p className="mt-2 rounded-lg border border-dashed border-[#d8d3c8] bg-[#fbfbfa] px-3 py-2 text-xs text-[#77756e]">
+                      Bu gruba henüz üye eklenmedi.
+                    </p>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <span className="inline-block rounded bg-white px-2.5 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-[#e6e5e0]">
-                      {member.role}
-                    </span>
-                    <h3 className="mt-1.5 truncate text-base font-bold text-[#191919]">
-                      {member.full_name}
-                    </h3>
-                    {member.bio && (
-                      <p className="mt-1 text-xs leading-relaxed text-[#666560]">
-                        {member.bio}
-                      </p>
-                    )}
-                  </div>
                 </div>
               );
             })}

@@ -6,13 +6,22 @@ import { GalleryPhoto } from "@/lib/types";
 import { sanitizeSafeUrl } from "@/lib/sanitize";
 import { SmartImage } from "./SmartImage";
 
-export function GalleryLightbox({ photos }: { photos: GalleryPhoto[] }) {
-  const albums = ["Tümü", ...Array.from(new Set(photos.map((p) => p.album)))];
+export function GalleryLightbox({
+  photos,
+  showAlbumTabs = true,
+  featuredFirst = false,
+}: {
+  photos: GalleryPhoto[];
+  showAlbumTabs?: boolean;
+  featuredFirst?: boolean;
+}) {
+  const albums = showAlbumTabs
+    ? ["Tümü", ...Array.from(new Set(photos.map((p) => p.album)))]
+    : [];
   const [activeAlbum, setActiveAlbum] = useState("Tümü");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  const filtered =
-    activeAlbum === "Tümü"
+  const filtered = !showAlbumTabs || activeAlbum === "Tümü"
       ? photos
       : photos.filter((p) => p.album === activeAlbum);
 
@@ -38,6 +47,7 @@ export function GalleryLightbox({ photos }: { photos: GalleryPhoto[] }) {
   return (
     <div>
       {/* Album Filter Tabs */}
+      {showAlbumTabs && (
       <div className="no-scrollbar mt-5 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:mt-6 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {albums.map((album) => {
           const count =
@@ -73,6 +83,7 @@ export function GalleryLightbox({ photos }: { photos: GalleryPhoto[] }) {
           );
         })}
       </div>
+      )}
 
       {/* Grid */}
       {filtered.length === 0 ? (
@@ -87,9 +98,11 @@ export function GalleryLightbox({ photos }: { photos: GalleryPhoto[] }) {
               key={photo.id}
               type="button"
               onClick={() => setSelectedIndex(idx)}
-              className="group overflow-hidden rounded-xl border border-[#e6e5e0] bg-white text-left transition-colors hover:border-[#cfcec8] hover:bg-[#fbfbfa]"
+              className={`group overflow-hidden rounded-xl border border-[#e6e5e0] bg-white text-left transition-colors hover:border-[#cfcec8] hover:bg-[#fbfbfa] ${
+                featuredFirst && idx === 0 ? "sm:col-span-2 lg:col-span-3" : ""
+              }`}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#f4f3ef]">
+              <div className={`relative w-full overflow-hidden bg-[#f4f3ef] ${featuredFirst && idx === 0 ? "aspect-[16/8]" : "aspect-[16/10]"}`}>
                 <SmartImage
                   src={photo.image_url}
                   alt={photo.image_alt || photo.title}

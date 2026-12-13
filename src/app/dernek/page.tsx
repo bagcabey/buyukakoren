@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { PageBlocksRenderer } from "@/components/PageBlocksRenderer";
+import { GeneralAssembliesSection } from "@/components/GeneralAssembliesSection";
 import { buildOrganizationJsonLd, buildPageMetadata } from "@/lib/seo";
 import { getAllStoreData, getPageBySlug } from "@/lib/store";
 
@@ -44,6 +45,7 @@ export default async function DernekPage() {
       <JsonLd data={buildOrganizationJsonLd(s)} />
       <Breadcrumbs items={[{ name: "Derneğimiz & Yönetim", href: "/dernek" }]} />
       <PageBlocksRenderer page={page} storeData={storeData} />
+      <GeneralAssembliesSection assemblies={storeData.general_assemblies || []} />
 
       {hasOfficialDetails && (
         <section className="mt-10 rounded-2xl border border-[#e6e5e0] bg-[#fbfbfa] p-6 sm:p-8">

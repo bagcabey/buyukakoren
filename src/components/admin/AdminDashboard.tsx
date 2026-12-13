@@ -38,14 +38,18 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateTR, getCategoryLabel } from "@/lib/format";
+import { getGalleryCategory, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
 import {
   AdminRole,
+  BoardGroup,
   BoardMember,
   Condolence,
   ContactMessage,
   GalleryPhoto,
+  GeneralAssembly,
   PageConfig,
   Post,
+  PostExtraImage,
   PostCategory,
   ProjectStatus,
   PublishStatus,
@@ -58,11 +62,13 @@ import { MarkdownPostEditor } from "./MarkdownPostEditor";
 import { MenuFooterTab } from "./MenuFooterTab";
 import { PageDesignerTab } from "./PageDesignerTab";
 import { UsersAuditTab } from "./UsersAuditTab";
+import { GeneralAssembliesEditor } from "./GeneralAssembliesEditor";
 
 type TabKey =
   | "posts"
   | "condolences"
   | "gallery"
+  | "meetings"
   | "pages"
   | "menu"
   | "settings"
@@ -70,10 +76,10 @@ type TabKey =
   | "users";
 
 const DEFAULT_POST_CATEGORIES = ["duyuru", "haber", "aciklama", "faaliyet"];
-const DEFAULT_GALLERY_ALBUMS = [
+const DEFAULT_GALLERY_CATEGORIES = [
   "Köyümüzden Kareler",
-  "Dernek Faaliyetleri",
-  "Eğitim & Kültür",
+  "Dernek Resimleri",
+  "Faaliyet Resimleri",
 ];
 
 const BOARD_ROLE_PRESETS = [
@@ -86,6 +92,13 @@ const BOARD_ROLE_PRESETS = [
   "Denetim Kurulu Başkanı",
   "Denetim Kurulu Üyesi",
 ];
+
+const BOARD_GROUP_LABELS: Record<BoardGroup, string> = {
+  yonetim_asil: "Yönetim Kurulu (Asil)",
+  yonetim_yedek: "Yönetim Kurulu (Yedek)",
+  denetim_asil: "Denetim Kurulu (Asil)",
+  denetim_yedek: "Denetim Kurulu (Yedek)",
+};
 
 const PRAYER_TIME_PRESETS = [
   "Öğle Namazına Müteakip",
@@ -255,21 +268,23 @@ export function AdminDashboard({
   }, [refreshMessages]);
 
   async function refreshAll() {
-    const [pRes, cRes, gRes, sRes, mRes, pgRes] = await Promise.all([
+    const [pRes, cRes, gRes, sRes, mRes, pgRes, aRes] = await Promise.all([
       fetch("/api/posts?all=1", { cache: "no-store" }),
       fetch("/api/condolences?all=1", { cache: "no-store" }),
       fetch("/api/gallery", { cache: "no-store" }),
       fetch("/api/settings", { cache: "no-store" }),
       fetch("/api/contact", { cache: "no-store" }),
       fetch("/api/pages", { cache: "no-store" }),
+      fetch("/api/assemblies", { cache: "no-store" }),
     ]);
-    const [p, c, g, s, m, pg] = await Promise.all([
+    const [p, c, g, s, m, pg, a] = await Promise.all([
       pRes.json(),
       cRes.json(),
       gRes.json(),
       sRes.json(),
       mRes.json(),
       pgRes.json(),
+      aRes.json(),
     ]);
     const nextVersion =
       typeof pg.version === "number"
@@ -284,6 +299,7 @@ export function AdminDashboard({
       condolences: c.condolences || [],
       gallery_photos: g.gallery_photos || [],
       board_members: s.board_members || [],
+      general_assemblies: a.general_assemblies || [],
       site_settings: s.site_settings || initialData.site_settings,
       contact_messages: m.messages || [],
       pages: pg.pages || data.pages || [],
@@ -312,15 +328,17 @@ export function AdminDashboard({
 
   async function uploadFile(
     file: File,
-    opts?: { addToGallery?: boolean; title?: string; album?: string; year?: string }
+    opts?: { addToGallery?: boolean; title?: string; album?: string; year?: string; category?: string; type?: "image" | "doc" }
   ): Promise<string | null> {
     const fd = new FormData();
     fd.append("file", file);
+    if (opts?.type === "doc") fd.append("type", "doc");
     if (opts?.addToGallery) {
       fd.append("addToGallery", "1");
       if (opts.title) fd.append("title", opts.title);
       if (opts.album) fd.append("album", opts.album);
       if (opts.year) fd.append("year", opts.year);
+      if (opts.category) fd.append("category", opts.category);
     }
     const res = await fetch("/api/upload", { method: "POST", body: fd });
     if (!res.ok) {
@@ -348,6 +366,7 @@ export function AdminDashboard({
   const [postSummary, setPostSummary] = useState("");
   const [postContent, setPostContent] = useState("");
   const [postImage, setPostImage] = useState("");
+  const [postExtraImages, setPostExtraImages] = useState<PostExtraImage[]>([]);
   const [postImageAlt, setPostImageAlt] = useState("");
   const [postImgAuthor, setPostImgAuthor] = useState("");
   const [postImgLicense, setPostImgLicense] = useState("");
@@ -374,6 +393,7 @@ export function AdminDashboard({
     setPostSummary(p.summary);
     setPostContent(p.content);
     setPostImage(p.image_url || "");
+    setPostExtraImages(Array.isArray(p.extra_images) ? p.extra_images : []);
     setPostImageAlt(p.image_alt || "");
     setPostImgAuthor(p.image_attribution?.author || "");
     setPostImgLicense(p.image_attribution?.license || "");
@@ -399,6 +419,7 @@ export function AdminDashboard({
     setPostSummary("");
     setPostContent("");
     setPostImage("");
+    setPostExtraImages([]);
     setPostImageAlt("");
     setPostImgAuthor("");
     setPostImgLicense("");
@@ -411,6 +432,44 @@ export function AdminDashboard({
     setPostPublishedAt("");
     setPostSeoTitle("");
     setPostSeoDesc("");
+  }
+
+  async function addActivityPhotos(files: FileList | null) {
+    if (!files) return;
+    let coverSet = Boolean(postImage);
+    for (const file of Array.from(files)) {
+      const title = postTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
+      const url = await uploadFile(file, {
+        addToGallery: true,
+        title,
+        album: postTitle.trim() || "Faaliyet Resimleri",
+        category: GALLERY_CATEGORY_ACTIVITY,
+      });
+      if (!url) continue;
+      const image: PostExtraImage = {
+        id: `activity-photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        image_url: url,
+        title,
+        sort_order: postExtraImages.length + 1,
+      };
+      setPostExtraImages((current) => [...current, image]);
+      if (!coverSet) {
+        setPostImage(url);
+        coverSet = true;
+      }
+    }
+  }
+
+  function makeActivityCover(index: number) {
+    const selected = postExtraImages[index];
+    if (!selected) return;
+    const oldCover = postImage
+      ? { id: `activity-cover-${Date.now()}`, image_url: postImage, title: postImageAlt || postTitle || "Faaliyet kapağı" }
+      : null;
+    const next = postExtraImages.filter((_, itemIndex) => itemIndex !== index);
+    setPostImage(selected.image_url);
+    setPostImageAlt(selected.title || postTitle);
+    setPostExtraImages(oldCover ? [oldCover, ...next] : next);
   }
 
   async function handleSavePost(e: React.FormEvent) {
@@ -428,6 +487,7 @@ export function AdminDashboard({
         content: postContent,
         image_url: postImage || null,
         image_alt: postImageAlt || null,
+        extra_images: postCategory === "faaliyet" ? postExtraImages : null,
         image_attribution:
           postImgAuthor || postImgLicense || postImgSource
             ? {
@@ -644,6 +704,7 @@ export function AdminDashboard({
     undefined
   );
   const [galTitle, setGalTitle] = useState("");
+  const [galCategory, setGalCategory] = useState("Köyümüzden Kareler");
   const [galAlbum, setGalAlbum] = useState("Köyümüzden Kareler");
   const [addingGalAlbum, setAddingGalAlbum] = useState(false);
   const [newGalAlbumInput, setNewGalAlbumInput] = useState("");
@@ -653,6 +714,9 @@ export function AdminDashboard({
   const [galAuthor, setGalAuthor] = useState("");
   const [galLicense, setGalLicense] = useState("");
   const [galSourceUrl, setGalSourceUrl] = useState("");
+  const [newAlbumTitle, setNewAlbumTitle] = useState("");
+  const [newAlbumCategory, setNewAlbumCategory] = useState("Dernek Resimleri");
+  const [newAlbumCover, setNewAlbumCover] = useState("");
 
   const postCategories = Array.from(
     new Set([
@@ -662,11 +726,23 @@ export function AdminDashboard({
     ])
   );
 
-  const galleryAlbums = Array.from(
+  const galleryCategories = Array.from(
     new Set([
-      ...DEFAULT_GALLERY_ALBUMS,
+      ...DEFAULT_GALLERY_CATEGORIES,
+      ...(data.site_settings.custom_gallery_categories || []),
       ...(data.site_settings.custom_gallery_albums || []),
-      ...data.gallery_photos.map((g) => g.album).filter(Boolean),
+      ...data.gallery_photos.map((g) => getGalleryCategory(g)).filter(Boolean),
+    ])
+  );
+  const activityAlbumOptions = Array.from(
+    new Set([
+      ...data.posts.filter((post) => post.category === "faaliyet" || post.project_status).map((post) => post.title),
+      ...(data.site_settings.gallery_albums || [])
+        .filter((album) => album.category === GALLERY_CATEGORY_ACTIVITY)
+        .map((album) => album.title),
+      ...data.gallery_photos
+        .filter((photo) => getGalleryCategory(photo) === GALLERY_CATEGORY_ACTIVITY)
+        .map((photo) => photo.album),
     ])
   );
 
@@ -677,7 +753,7 @@ export function AdminDashboard({
 
     const field =
       kind === "post" ? "custom_post_categories" : "custom_gallery_albums";
-    const existingList = kind === "post" ? postCategories : galleryAlbums;
+    const existingList = kind === "post" ? postCategories : galleryCategories;
 
     const matched = existingList.find(
       (c) =>
@@ -720,6 +796,7 @@ export function AdminDashboard({
       setNewPostCatInput("");
       setAddingPostCat(false);
     } else {
+      setGalCategory(targetValue);
       setGalAlbum(targetValue);
       setGalFilter(targetValue);
       setNewGalAlbumInput("");
@@ -727,9 +804,42 @@ export function AdminDashboard({
     }
   }
 
+  async function saveGalleryAlbumDefinition() {
+    const title = newAlbumTitle.trim();
+    if (!title) return;
+    const nextSettings: SiteSettings = {
+      ...data.site_settings,
+      gallery_albums: [
+        ...(data.site_settings.gallery_albums || []),
+        {
+          id: `album-${Date.now()}`,
+          title,
+          category: newAlbumCategory,
+          cover_url: newAlbumCover || null,
+          display_order: (data.site_settings.gallery_albums || []).length + 1,
+        },
+      ],
+    };
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ site_settings: nextSettings, expected_version: storeVersion }),
+    });
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+      handleConflictOrError(res, "Albüm tanımı kaydedilemedi.", errJson);
+      return;
+    }
+    setNewAlbumTitle("");
+    setNewAlbumCover("");
+    await refreshAll();
+    notify("Albüm tanımı kaydedildi.");
+  }
+
   function loadGalForEdit(g: GalleryPhoto) {
     setEditingGalId(g.id);
     setGalTitle(g.title);
+    setGalCategory(getGalleryCategory(g));
     setGalAlbum(g.album);
     setGalUrl(g.image_url);
     setGalAlt(g.image_alt || "");
@@ -744,6 +854,7 @@ export function AdminDashboard({
   function resetGalForm() {
     setEditingGalId(undefined);
     setGalTitle("");
+    setGalCategory(galFilter !== "Tümü" ? galFilter : "Köyümüzden Kareler");
     setGalAlbum(galFilter !== "Tümü" ? galFilter : "Köyümüzden Kareler");
     setGalUrl("");
     setGalAlt("");
@@ -761,7 +872,8 @@ export function AdminDashboard({
       body: JSON.stringify({
         id: editingGalId,
         title: galTitle,
-        album: galAlbum,
+        album: galCategory === GALLERY_CATEGORY_ACTIVITY ? galAlbum : galAlbum || galCategory,
+        category: galCategory,
         image_url: galUrl,
         image_alt: galAlt,
         taken_year: galYear,
@@ -789,11 +901,11 @@ export function AdminDashboard({
     notify("Fotoğraf kaldırıldı.");
   }
 
-  const albums = ["Tümü", ...galleryAlbums];
+  const albums = ["Tümü", ...galleryCategories];
   const filteredGallery =
     galFilter === "Tümü"
       ? data.gallery_photos
-      : data.gallery_photos.filter((g) => g.album === galFilter);
+      : data.gallery_photos.filter((g) => getGalleryCategory(g) === galFilter);
 
   // --- SETTINGS & BOARD STATE ---
   const [settingsForm, setSettingsForm] = useState<SiteSettings>(
@@ -834,6 +946,7 @@ export function AdminDashboard({
         id: `bm-${Date.now()}`,
         full_name: "",
         role: "Asil Üye",
+        group: "yonetim_asil",
         bio: "",
         photo_url: "",
         display_order: prev.length + 1,
@@ -1048,12 +1161,13 @@ export function AdminDashboard({
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { slug: "/", label: "Ana Sayfa" },
-            { slug: "/koyumuz", label: "Köyümüz" },
             { slug: "/dernek", label: "Derneğimiz" },
-            { slug: "/duyurular", label: "Duyurular" },
-            { slug: "/taziye", label: "Cenaze / Taziye" },
             { slug: "/faaliyetler", label: "Faaliyetler" },
+            { slug: "/soyumuz", label: "Soyumuz" },
+            { slug: "/koyumuz", label: "Köyümüz" },
+            { slug: "/duyurular", label: "Duyurular" },
             { slug: "/galeri", label: "Galeri" },
+            { slug: "/taziye", label: "Cenaze / Taziye" },
             { slug: "/bagis", label: "Bağış" },
             { slug: "/iletisim", label: "İletişim" },
           ].map((pg) => (
@@ -1112,7 +1226,7 @@ export function AdminDashboard({
         <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[#666560] sm:hidden">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="inline-block h-2 w-2 rounded-full bg-[#191919]" />
-            Yönetim Sekmeleri ({isManager ? 8 : 6})
+            Yönetim Sekmeleri ({isManager ? 9 : 6})
           </span>
           <span className="flex items-center gap-0.5 text-[11px] font-medium text-[#8c8b85]">
             Yana kaydırın <ChevronRight className="inline h-3 w-3" />
@@ -1158,6 +1272,20 @@ export function AdminDashboard({
               <Images className="h-3.5 w-3.5" />
               Galeri ({data.gallery_photos.length})
             </button>
+            {isManager && (
+              <button
+                type="button"
+                onClick={() => setTab("meetings")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-all active:scale-95 ${
+                  tab === "meetings"
+                    ? "bg-[#191919] text-white shadow-sm ring-1 ring-[#191919]"
+                    : "border border-[#e6e5e0] bg-[#fbfbfa] text-[#666560] hover:border-[#d0cfc9] hover:text-[#191919]"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Genel Kurul ({data.general_assemblies.length})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTab("pages")}
@@ -1375,6 +1503,39 @@ export function AdminDashboard({
               )}
             </div>
 
+            {postCategory === "faaliyet" && (
+              <div className="rounded-xl border border-[#e6e5e0] bg-[#fbfbfa] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#191919]">Faaliyet fotoğrafları</h3>
+                    <p className="mt-1 text-xs text-[#666560]">Birden çok fotoğraf seçin; ilk fotoğraf kapak olur. Sıralama ve kapak seçimi burada yapılır.</p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#191919] px-3 py-2 text-xs font-semibold text-white">
+                    <Upload className="h-3.5 w-3.5" />Toplu fotoğraf yükle
+                    <input type="file" multiple accept="image/*" className="hidden" onChange={(event) => { void addActivityPhotos(event.target.files); event.currentTarget.value = ""; }} />
+                  </label>
+                </div>
+                {postExtraImages.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {postExtraImages.map((image, index) => (
+                      <div key={image.id || `${image.image_url}-${index}`} className="overflow-hidden rounded-lg border border-[#e6e5e0] bg-white">
+                        <img src={image.image_url} alt={image.title || postTitle} className="aspect-[16/10] w-full object-cover" />
+                        <div className="space-y-2 p-2">
+                          <p className="truncate text-xs font-semibold text-[#191919]">{image.title || "Faaliyet fotoğrafı"}</p>
+                          <div className="flex flex-wrap gap-1">
+                            <button type="button" onClick={() => makeActivityCover(index)} className="rounded border border-[#e6e5e0] px-2 py-1 text-[10px] font-semibold">Kapak yap</button>
+                            <button type="button" disabled={index === 0} onClick={() => setPostExtraImages((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} className="rounded border border-[#e6e5e0] px-2 py-1 text-[10px] disabled:opacity-30">↑</button>
+                            <button type="button" disabled={index === postExtraImages.length - 1} onClick={() => setPostExtraImages((current) => { const next = [...current]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })} className="rounded border border-[#e6e5e0] px-2 py-1 text-[10px] disabled:opacity-30">↓</button>
+                            <button type="button" onClick={() => setPostExtraImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded border border-red-200 px-2 py-1 text-[10px] text-red-700">Sil</button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-medium text-[#191919]">
                 Başlık *
@@ -1434,7 +1595,8 @@ export function AdminDashboard({
                         const url = await uploadFile(f, {
                           addToGallery: true,
                           title: postTitle || f.name,
-                          album: "Dernek Faaliyetleri",
+                          album: postCategory === "faaliyet" ? (postTitle || "Faaliyet Resimleri") : "Dernek Resimleri",
+                          category: postCategory === "faaliyet" ? GALLERY_CATEGORY_ACTIVITY : "Dernek Resimleri",
                         });
                         if (url) setPostImage(url);
                       }
@@ -2151,6 +2313,7 @@ export function AdminDashboard({
           <div className="space-y-4 lg:col-span-4">
             {/* Multi-file Batch Upload Component */}
             <BatchGalleryUploader
+              category={galCategory}
               album={galAlbum}
               year={galYear}
               author={galAuthor}
@@ -2159,6 +2322,21 @@ export function AdminDashboard({
               onUploadComplete={refreshAll}
               notify={notify}
             />
+
+            <div className="rounded-xl border border-[#e6e5e0] bg-white p-4 sm:p-5">
+              <h3 className="text-sm font-bold text-[#191919]">Yeni albüm tanımla</h3>
+              <p className="mt-1 text-xs text-[#666560]">Albüm adı ve kapak fotoğrafı belirleyin. Faaliyet albümleri ayrıca faaliyet kaydından otomatik oluşur.</p>
+              <input value={newAlbumTitle} onChange={(e) => setNewAlbumTitle(e.target.value)} placeholder="Örn. İstanbul İftar" className="mt-3 w-full rounded-lg border border-[#e6e5e0] px-3 py-2 text-sm" />
+              <select value={newAlbumCategory} onChange={(e) => setNewAlbumCategory(e.target.value)} className="mt-2 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-sm">
+                {DEFAULT_GALLERY_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e6e5e0] px-3 py-2 text-xs font-semibold"><Upload className="h-3.5 w-3.5" />Kapak seç<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const file = e.target.files?.[0]; if (file) { const url = await uploadFile(file); if (url) setNewAlbumCover(url); } }} /></label>
+                {newAlbumCover && <img src={newAlbumCover} alt="Albüm kapağı" className="h-10 w-14 rounded object-cover" />}
+                <button type="button" onClick={() => void saveGalleryAlbumDefinition()} className="rounded-lg bg-[#191919] px-3 py-2 text-xs font-semibold text-white">Albümü Kaydet</button>
+              </div>
+              {(data.site_settings.gallery_albums || []).length > 0 && <div className="mt-3 space-y-1">{(data.site_settings.gallery_albums || []).map((album) => <div key={album.id} className="flex items-center justify-between gap-2 rounded-lg bg-[#fbfbfa] px-2.5 py-1.5 text-xs"><span className="truncate">{album.title} • {album.category}</span><button type="button" onClick={async () => { const nextSettings = { ...data.site_settings, gallery_albums: (data.site_settings.gallery_albums || []).filter((item) => item.id !== album.id) }; await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site_settings: nextSettings, expected_version: storeVersion }) }); await refreshAll(); }} className="shrink-0 text-red-700 underline">Sil</button></div>)}</div>}
+            </div>
 
             <button
               type="button"
@@ -2218,7 +2396,7 @@ export function AdminDashboard({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-medium text-[#191919]">
-                  Albüm / Kategori
+                  Galeri kategorisi
                 </label>
                 <button
                   type="button"
@@ -2230,23 +2408,37 @@ export function AdminDashboard({
                 </button>
               </div>
               <select
-                value={galAlbum}
+                value={galCategory}
                 onChange={(e) => {
                   if (e.target.value === "__new__") {
                     setAddingGalAlbum(true);
                   } else {
+                    setGalCategory(e.target.value);
                     setGalAlbum(e.target.value);
                   }
                 }}
                 className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-sm"
               >
-                {galleryAlbums.map((alb) => (
+                {galleryCategories.map((alb) => (
                   <option key={alb} value={alb}>
                     {alb}
                   </option>
                 ))}
                 <option value="__new__">+ Yeni Kategori / Albüm Ekle...</option>
               </select>
+              {galCategory === GALLERY_CATEGORY_ACTIVITY && (
+                <div className="mt-2">
+                  <label className="block text-xs font-medium text-[#191919]">Faaliyet albümü</label>
+                  <select
+                    value={galAlbum}
+                    onChange={(e) => setGalAlbum(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Faaliyet seçin</option>
+                    {activityAlbumOptions.map((album) => <option key={album} value={album}>{album}</option>)}
+                  </select>
+                </div>
+              )}
               {addingGalAlbum && (
                 <InlineCategoryCreator
                   value={newGalAlbumInput}
@@ -2401,6 +2593,19 @@ export function AdminDashboard({
             </div>
           </div>
         </div>
+      )}
+
+      {isManager && tab === "meetings" && (
+        <GeneralAssembliesEditor
+          initialAssemblies={data.general_assemblies}
+          storeVersion={storeVersion}
+          uploadFile={uploadFile}
+          notify={notify}
+          onSaved={(assemblies, version) => {
+            setData((prev) => ({ ...prev, general_assemblies: assemblies }));
+            if (typeof version === "number") setStoreVersion(version);
+          }}
+        />
       )}
 
       {/* TAB: PAGE DESIGNER */}
@@ -2680,9 +2885,10 @@ export function AdminDashboard({
             </div>
             <div className="mt-4 space-y-4">
               {boardForm.map((m, idx) => {
+                const boardGroup = m.group ?? "yonetim_asil";
                 const isCustomRole =
                   m.role &&
-                  !BOARD_ROLE_PRESETS.includes(m.role) &&
+                  !BOARD_ROLE_PRESETS.includes(m.role ?? "") &&
                   m.role !== "__custom__";
 
                 return (
@@ -2790,7 +2996,7 @@ export function AdminDashboard({
 
                       {/* Member Form Inputs */}
                       <div className="space-y-3 sm:col-span-9">
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-3">
                           <div>
                             <label className="block text-[11px] font-medium text-[#666560]">
                               Adı Soyadı *
@@ -2811,12 +3017,38 @@ export function AdminDashboard({
 
                           <div>
                             <label className="block text-[11px] font-medium text-[#666560]">
-                              Görevi / Ünvanı *
+                              Kurul Grubu
+                            </label>
+                            <select
+                              value={boardGroup}
+                              onChange={(e) => {
+                                const next = [...boardForm];
+                                next[idx] = {
+                                  ...m,
+                                  group: e.target.value as BoardGroup,
+                                };
+                                setBoardForm(next);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#e6e5e0] bg-white px-3 py-1.5 text-xs text-[#191919] focus:border-[#191919] focus:outline-none"
+                            >
+                              {Object.entries(BOARD_GROUP_LABELS).map(
+                                ([value, label]) => (
+                                  <option key={value} value={value}>
+                                    {label}
+                                  </option>
+                                )
+                              )}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#666560]">
+                              Görevi / Ünvanı (isteğe bağlı)
                             </label>
                             <select
                               value={
-                                BOARD_ROLE_PRESETS.includes(m.role)
-                                  ? m.role
+                                BOARD_ROLE_PRESETS.includes(m.role ?? "")
+                                  ? m.role ?? ""
                                   : "__custom__"
                               }
                               onChange={(e) => {
@@ -2825,7 +3057,7 @@ export function AdminDashboard({
                                 if (val === "__custom__") {
                                   next[idx] = {
                                     ...m,
-                                    role: isCustomRole ? m.role : "",
+                                    role: isCustomRole ? m.role ?? "" : "",
                                   };
                                 } else {
                                   next[idx] = { ...m, role: val };
@@ -2843,12 +3075,12 @@ export function AdminDashboard({
                                 Diğer / Özel Görev...
                               </option>
                             </select>
-                            {(!BOARD_ROLE_PRESETS.includes(m.role) ||
-                              m.role === "") && (
+                            {(!BOARD_ROLE_PRESETS.includes(m.role ?? "") ||
+                              (m.role ?? "") === "") && (
                               <input
                                 type="text"
                                 placeholder="Özel Görev Adı (örn. Köy Temsilcisi)"
-                                value={m.role}
+                                value={m.role ?? ""}
                                 onChange={(e) => {
                                   const next = [...boardForm];
                                   next[idx] = { ...m, role: e.target.value };

@@ -230,6 +230,7 @@ const PROTECTED_CORE_SLUGS = new Set([
   "/",
   "/koyumuz",
   "/dernek",
+  "/soyumuz",
   "/duyurular",
   "/faaliyetler",
   "/taziye",

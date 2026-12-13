@@ -80,8 +80,8 @@ export async function runTier4Tests(runner: TestRunner): Promise<void> {
 
       // Step 2: Verify MobileBottomNav is displayed on public pages
       const navContent = fs.readFileSync(path.resolve("src/components/MobileBottomNav.tsx"), "utf-8");
-      expect(navContent).toContain('href: "/duyurular"');
-      expect(navContent).toContain('href: "/galeri"');
+      expect(navContent).toContain('href: "/dernek"');
+      expect(navContent).toContain('href: "/soyumuz"');
 
       // Step 3: Verify village history data
       const store = await getAllStoreData(false);
