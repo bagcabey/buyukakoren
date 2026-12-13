@@ -1,5 +1,14 @@
 # Görev 2 teslim özeti — 13 Aralık 2026
 
+## Görev 3 — Yayın öncesi düzeltmeler
+
+- Admin düzeni masaüstünde 240 px sabit/sticky sol menü ve aynı satırda düzenleme alanı olarak düzeltildi; mobilde menü yatay kaydırmalı sekme şeridine dönüştü. `Canlı Sayfa Düzenleyici`, `Gelişmiş > Sayfa tasarımcısı` altında tutuldu; eksik kurumsal bilgiler uyarısı tek satırlık kapatılabilir şerit oldu.
+- `/dernek` sırası `hero → Yönetim/Denetim Kurulu → Genel Kurul Toplantılarımız → diğer bölümler` olacak şekilde düzenlendi.
+- `live-pages.json` içindeki eski Genel Kurul sekmesi idempotent normalize/göç ile tek toplantı kaydına çevrildi: `1. İLK OLAĞAN GENEL KURUL TOPLANTIMIZ` ve müdürün yüklediği görsel korundu. Eski blok ve tamamen şablon bloklar herkese açık görünümden gizlendi, admin silme akışında bırakıldı; ilk admin kaydı göçü kalıcılaştırıyor.
+- Canlı anlık görüntüleri yerel depoya alan `scripts/canli-anlik-yukle.mjs` eklendi. `data/store.json` için `data/store.json.bak-2026-12-13` yedeği alındı; canlı veriyle yerel deneme ve admin kaydetme sonrası dosya yedekten geri kondu.
+- Galeri, faaliyetler ve ayarlar anlık görüntülerinin yeni modele kayıpsız okunduğu; iki ardışık okumada çift kayıt oluşmadığı doğrulandı.
+- Görev 3 ekran kanıtları `teslim-raporu/2026-12-13/canli-veri/` altında alındı: `/dernek`, `/faaliyetler`, ilk faaliyet detayı, galeri sekmelerinin tamamı ve admin Derneğimiz/Genel Kurul/Faaliyetler/Galeri ekranları 1440/375 px.
+
 ## Yapılan değişiklikler
 
 - Müdür istekleri tamamlandı: yönetim/denetim kurulu dört grupta (asil/yedek) fotoğraflı kartlar olarak Derneğimiz sayfasının üstüne alındı; genel kurul toplantıları, elle yazılan kurul listeleri, görsel ve PDF belgeleri eklendi.
