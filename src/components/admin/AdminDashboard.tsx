@@ -34,6 +34,7 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import { formatDateTR, getCategoryLabel } from "@/lib/format";
 import { getGalleryCategory, GALLERY_CATEGORY_ACTIVITY } from "@/lib/gallery";
@@ -238,6 +239,7 @@ export function AdminDashboard({
   const [targetPageSlug, setTargetPageSlug] = useState<string>("/");
   const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
   const [activeMenuKey, setActiveMenuKey] = useState<string>("announcements");
+  const [missingChecklistDismissed, setMissingChecklistDismissed] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [mobileFormOpen, setMobileFormOpen] = useState<{
     posts: boolean;
@@ -1228,46 +1230,6 @@ export function AdminDashboard({
         </button>
       </div>
 
-      {/* Quick Visual Page Editor Launcher Bar */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dfd5] bg-gradient-to-r from-[#fff8f8] via-white to-[#fbfbfa] px-4 py-3 shadow-2xs">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#b5091a] text-white">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-[#191919] sm:text-sm">
-              Canlı Görsel Sayfa Düzenleyici (Kolay Tasarım Modu)
-            </p>
-            <p className="text-[11px] text-[#666560]">
-              Sitedeki herhangi bir sayfayı canlı görünüm üzerinde tıklayarak düzenleyin, fotoğraf değiştirin veya yeni bölüm/sekme ekleyin:
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { slug: "/", label: "Ana Sayfa" },
-            { slug: "/dernek", label: "Derneğimiz" },
-            { slug: "/faaliyetler", label: "Faaliyetler" },
-            { slug: "/soyumuz", label: "Soyumuz" },
-            { slug: "/koyumuz", label: "Köyümüz" },
-            { slug: "/duyurular", label: "Duyurular" },
-            { slug: "/galeri", label: "Galeri" },
-            { slug: "/taziye", label: "Cenaze / Taziye" },
-            { slug: "/bagis", label: "Bağış" },
-            { slug: "/iletisim", label: "İletişim" },
-          ].map((pg) => (
-            <button
-              key={pg.slug}
-              type="button"
-              onClick={() => openVisualPageEditor(pg.slug)}
-              className="rounded-lg border border-[#e6e5e0] bg-white px-2.5 py-1 text-xs font-semibold text-[#191919] shadow-2xs transition hover:border-[#b5091a] hover:bg-[#b5091a] hover:text-white"
-            >
-              ✏️ {pg.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {toast && (
         <div
           className={`mt-4 flex items-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-medium ${
@@ -1281,58 +1243,64 @@ export function AdminDashboard({
         </div>
       )}
 
-      {isManager && missingChecklist.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <div>
-              <p className="font-semibold">
-                Teslim Öncesi Eksik Kurumsal Bilgiler ({missingChecklist.length})
-              </p>
-              <p className="mt-0.5 text-amber-800">
-                Şu alanlar henüz tanımlanmadığı için ziyaretçi sayfalarında gizlenir:{" "}
-                {missingChecklist.join(", ")}.
-              </p>
-            </div>
-          </div>
+      {isManager && missingChecklist.length > 0 && !missingChecklistDismissed && (
+        <div className="mt-4 flex min-w-0 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+          <p className="min-w-0 flex-1 truncate">
+            <span className="font-semibold">Eksik kurumsal bilgiler ({missingChecklist.length}):</span>{" "}
+            {missingChecklist.join(", ")}
+          </p>
           <button
             type="button"
             onClick={() => setTab("settings")}
-            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
           >
-            Bilgileri Tamamla →
+            Ayarlara git
+          </button>
+          <button
+            type="button"
+            onClick={() => setMissingChecklistDismissed(true)}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-amber-800 hover:bg-amber-100"
+            aria-label="Eksik bilgi uyarısını kapat"
+            title="Kapat"
+          >
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div className="mt-6 grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-2xl border border-[#e6e5e0] bg-[#fbfaf7] p-3 lg:sticky lg:top-24">
+      <div className="mt-6 grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+        <aside className="min-w-0 rounded-2xl border border-[#e6e5e0] bg-[#fbfaf7] p-2 lg:sticky lg:top-24 lg:w-[240px] lg:p-3">
           <div className="mb-3 border-b border-[#e6e5e0] px-2 pb-3">
             <p className="text-xs font-bold text-[#191919]">Site yönetimi</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#666560]">İşinizi seçin; düzenleme alanı sağda açılır.</p>
           </div>
-          {ADMIN_MENU_GROUPS.map((group) => (
-            <div key={group.title} className="space-y-1">
-              <p className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8882]">{group.title}</p>
-              {group.items.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => selectAdminMenuItem(item)}
-                  title={item.description}
-                  className={`flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                    item.key === activeMenuKey
-                      ? "bg-[#b5091a] text-white"
-                      : "text-[#3f3d39] hover:bg-white hover:text-[#b5091a]"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div className="mt-4 border-t border-[#e6e5e0] pt-3">
+          <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto pb-1 lg:block lg:overflow-visible">
+            {ADMIN_MENU_GROUPS.map((group) => (
+              <div key={group.title} className="min-w-max lg:min-w-0">
+                <p className="hidden px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8882] lg:block">{group.title}</p>
+                <div className="flex gap-2 lg:block lg:space-y-1">
+                  {group.items.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => selectAdminMenuItem(item)}
+                      title={item.description}
+                      className={`flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors lg:min-h-11 lg:w-full ${
+                        item.key === activeMenuKey
+                          ? "bg-[#b5091a] text-white"
+                          : "text-[#3f3d39] hover:bg-white hover:text-[#b5091a]"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 border-t border-[#e6e5e0] pt-2 lg:mt-4 lg:pt-3">
             <button
               type="button"
               onClick={() => setAdvancedMenuOpen((open) => !open)}
@@ -1343,14 +1311,14 @@ export function AdminDashboard({
               {advancedMenuOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {advancedMenuOpen && (
-              <div className="mt-1 space-y-1 border-l-2 border-[#e6e5e0] pl-2">
+              <div className="no-scrollbar mt-1 flex gap-2 overflow-x-auto border-l-2 border-[#e6e5e0] pl-2 lg:block lg:space-y-1 lg:overflow-visible">
                 {ADMIN_ADVANCED_ITEMS.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     onClick={() => selectAdminMenuItem(item)}
                     title={item.description}
-                    className={`flex min-h-10 w-full items-center rounded-lg px-3 py-2 text-left text-xs font-semibold ${tab === item.tab ? "bg-[#f4e9e9] text-[#b5091a]" : "text-[#666560] hover:bg-white hover:text-[#191919]"}`}
+                    className={`flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold lg:w-full ${tab === item.tab ? "bg-[#f4e9e9] text-[#b5091a]" : "text-[#666560] hover:bg-white hover:text-[#191919]"}`}
                   >
                     {item.label}
                   </button>
@@ -1505,7 +1473,7 @@ export function AdminDashboard({
           <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-white via-white/80 to-transparent sm:hidden" />
         </div>
       </div>
-      </div>
+
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6e5e0] bg-white p-4 shadow-sm sm:p-5">
         <div>
@@ -3432,6 +3400,7 @@ export function AdminDashboard({
         <UsersAuditTab currentUser={currentUser} notify={notify} />
       )}
         </div>
+      </div>
     </div>
   );
 }
