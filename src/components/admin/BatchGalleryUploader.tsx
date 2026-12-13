@@ -19,6 +19,7 @@ interface QueuedFile {
 }
 
 interface BatchGalleryUploaderProps {
+  category: string;
   album: string;
   year: string;
   author: string;
@@ -29,6 +30,7 @@ interface BatchGalleryUploaderProps {
 }
 
 export function BatchGalleryUploader({
+  category,
   album,
   year,
   author,
@@ -80,6 +82,7 @@ export function BatchGalleryUploader({
         fd.append("addToGallery", "1");
         fd.append("title", cleanTitle);
         fd.append("album", album || "Köyümüzden Kareler");
+        fd.append("category", category || "Köyümüzden Kareler");
         fd.append("year", year || "2026");
         if (author) fd.append("author", author);
         if (license) fd.append("license", license);
@@ -103,6 +106,7 @@ export function BatchGalleryUploader({
             body: JSON.stringify({
               title: cleanTitle,
               album: album || "Köyümüzden Kareler",
+              category: category || "Köyümüzden Kareler",
               image_url: uploadedUrl,
               image_alt: cleanTitle,
               taken_year: year || "2026",

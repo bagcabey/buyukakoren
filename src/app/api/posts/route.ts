@@ -14,6 +14,7 @@ import {
 } from "@/lib/store";
 import {
   ImageAttribution,
+  PostExtraImage,
   PostCategory,
   ProjectStatus,
   PublishStatus,
@@ -97,6 +98,7 @@ export async function POST(req: Request) {
       image_url?: string | null;
       image_alt?: string | null;
       image_attribution?: ImageAttribution | null;
+      extra_images?: PostExtraImage[] | null;
       attachment_url?: string | null;
       attachment_name?: string | null;
       project_status?: ProjectStatus | null;
@@ -129,6 +131,7 @@ export async function POST(req: Request) {
         image_url: body.image_url?.trim() || null,
         image_alt: body.image_alt?.trim() || null,
         image_attribution: body.image_attribution || null,
+        extra_images: Array.isArray(body.extra_images) ? body.extra_images : null,
         attachment_url: body.attachment_url?.trim() || null,
         attachment_name: body.attachment_name?.trim() || null,
         project_status: body.project_status || null,
